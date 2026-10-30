@@ -1,0 +1,28 @@
+# Build outputs
+build/
+target/
+out/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Downloaded runtime jars (auto-fetched by build.ps1 / build.sh or Maven)
+lib/*.jar
+
+# Local runtime database & logs
+*.db
+*.db-wal
+*.db-shm
+*.log
+server.key
+
+# Course materials (kept locally only)
+лекции/
+требования/
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
