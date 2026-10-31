@@ -9,7 +9,7 @@
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>Bomberman Network Game (1v1 + PvE)</name>
+    <name>Bomberman Network Game (1v1 PvP)</name>
     <description>Client-Server Bomberman built on raw Java Sockets (TCP + UDP + Broadcast)</description>
 
     <properties>
