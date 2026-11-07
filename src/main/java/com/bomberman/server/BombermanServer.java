@@ -106,7 +106,7 @@ public class BombermanServer {
             }
         }
 
-        clientReaderPool = Executors.newCachedThreadPool(r -> {
+        clientReaderPool = Executors.newFixedThreadPool(Constants.MAX_CLIENT_CONNECTIONS, r -> {
             Thread t = new Thread(r, "tcp-client-reader");
             t.setDaemon(true);
             return t;
@@ -159,7 +159,10 @@ public class BombermanServer {
     private void acceptLoop() {
         while (running.get() && !tcpServerSocket.isClosed()) {
             try {
-                Socket clientSocket = tcpServerSocket.accept();
+                if (sessions.size() >= Constants.MAX_CLIENT_CONNECTIONS) {
+                    TcpSocketIO.gracefulClose(clientSocket);
+                    continue;
+                };
                 int sid = nextSessionId.getAndIncrement();
                 long udpToken = tokenRandom.nextLong();
                 ClientSession session = new ClientSession(sid, udpToken, clientSocket);
