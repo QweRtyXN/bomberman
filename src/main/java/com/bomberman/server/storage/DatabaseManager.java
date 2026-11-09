@@ -145,7 +145,11 @@ public class DatabaseManager implements AutoCloseable {
                             0, 0, 0, "Регистрация успешна!");
                 } catch (SQLException ex) {
                     conn.rollback();
-                    if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("unique")) {
+                    boolean isUniqueConstraint = ex.getErrorCode() == 19
+                            && ex.getMessage() != null
+                            && ex.getMessage().toUpperCase().contains("UNIQUE");
+                    if (isUniqueConstraint) {
+
                         return new AuthResult(false, 0, "", "", 0, 0, 0,
                                 "Имя пользователя уже занято.");
                     }
