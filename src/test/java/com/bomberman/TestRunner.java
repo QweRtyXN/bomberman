@@ -38,6 +38,7 @@ public final class TestRunner {
         runSuite("StorageCryptoTest (PBKDF2, AES-256-GCM SQLite, Top-Scores, Achievements)", StorageCryptoTest::runAll);
         runSuite("NetworkIntegrationTest (Live TCP+UDP, Broadcast, Multi-Room 1v1, Spectator, Chat)", NetworkIntegrationTest::runAll);
         runSuite("SharedModelsTest (binary boundaries, enums)", SharedModelsTest::runAll);
+        runSuite("MapGeneratorTest (50 seeds invariants)", MapGeneratorTest::runAll);
 
         System.out.println("=== ALL SUITES PASSED (" + assertions + " assertions) ===");
     }
