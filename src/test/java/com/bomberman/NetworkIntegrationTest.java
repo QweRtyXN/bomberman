@@ -1,0 +1,198 @@
+package com.bomberman;
+
+import com.bomberman.client.network.GameNetworkClient;
+import com.bomberman.client.network.NetworkListener;
+import com.bomberman.server.BombermanServer;
+import com.bomberman.shared.model.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static com.bomberman.TestRunner.*;
+
+/**
+ * End-to-end live raw-socket integration test exercising:
+ * - UDP Broadcast LAN Discovery
+ * - Parallel TCP + UDP (Alice Hybrid UDP, Bob TCP-Only in the same room)
+ * - Spectator Mode (Charlie watching Room #1)
+ * - Multiple simultaneous matches (Room #1 PvP + Room #2 PvE vs ServerBot)
+ * - Global & Room Chat
+ * - Achievements & Top-Scores persistence
+ */
+public final class NetworkIntegrationTest {
+
+    private static final class TestClientBox implements NetworkListener {
+        final GameNetworkClient client;
+        final CountDownLatch connected = new CountDownLatch(1);
+        final CountDownLatch udpBound = new CountDownLatch(1);
+        final CountDownLatch authDone = new CountDownLatch(1);
+        final CountDownLatch joinedRoom = new CountDownLatch(1);
+        final CountDownLatch snapshotReceived = new CountDownLatch(3);
+        final CountDownLatch spectatorChatReceived = new CountDownLatch(1);
+        final CountDownLatch globalChatReceived = new CountDownLatch(1);
+        final CountDownLatch topScoresReceived = new CountDownLatch(1);
+        final CountDownLatch matchEnded = new CountDownLatch(1);
+        final CountDownLatch achReceived = new CountDownLatch(1);
+
+        final AtomicReference<AuthResult> auth = new AtomicReference<>();
+        final AtomicReference<RoomStateData> roomState = new AtomicReference<>();
+        final AtomicReference<WorldSnapshot> lastSnapshot = new AtomicReference<>();
+        final List<ChatMessage> chats = new CopyOnWriteArrayList<>();
+        final List<AchievementInfo> unlockedAchs = new CopyOnWriteArrayList<>();
+        final AtomicReference<List<ScoreEntry>> topScores = new AtomicReference<>();
+
+        TestClientBox() {
+            this.client = new GameNetworkClient(this);
+        }
+
+        @Override public void onConnected(int sid, int udpPort) { connected.countDown(); }
+        @Override public void onUdpBound(boolean ok) { if (ok) udpBound.countDown(); }
+        @Override public void onAuthResult(AuthResult r) { auth.set(r); authDone.countDown(); }
+        @Override public void onRoomState(RoomStateData s) { roomState.set(s); joinedRoom.countDown(); }
+        @Override public void onWorldSnapshot(WorldSnapshot snap) { lastSnapshot.set(snap); snapshotReceived.countDown(); }
+        @Override public void onChatMessage(ChatMessage m) {
+            chats.add(m);
+            if (m.channel() == ChatChannel.ROOM && m.text().contains("Болею за обоих!")) {
+                spectatorChatReceived.countDown();
+            }
+            if (m.channel() == ChatChannel.GLOBAL && m.text().contains("Всем привет в лобби!")) {
+                globalChatReceived.countDown();
+            }
+        }
+        @Override public void onTopScores(List<ScoreEntry> s) { topScores.set(s); topScoresReceived.countDown(); }
+        @Override public void onAchievementUnlocked(AchievementInfo a) { unlockedAchs.add(a); achReceived.countDown(); }
+        @Override public void onMatchEnd(MatchSummary s) { matchEnded.countDown(); }
+    }
+
+    public static void runAll() throws Exception {
+        Path tmpDir = Files.createTempDirectory("bomberman-int-test");
+        Path dbPath = tmpDir.resolve("int.db");
+        Path keyPath = tmpDir.resolve("int.key");
+
+        BombermanServer server = new BombermanServer("TestArena", 0, 0, 0, dbPath, keyPath);
+        server.start();
+
+        TestClientBox alice = new TestClientBox();
+        TestClientBox bob = new TestClientBox();
+        TestClientBox spectator = new TestClientBox();
+        TestClientBox pvePlayer = new TestClientBox();
+
+        try {
+            int tcpPort = server.getActualTcpPort();
+            int discPort = server.getActualDiscoveryPort();
+
+            // 1. Test UDP Broadcast LAN discovery
+            List<DiscoveredServer> discovered = GameNetworkClient.discoverLanServers(discPort, 700);
+            assertTrue(!discovered.isEmpty(), "UDP Broadcast must discover local server");
+            assertEquals("TestArena", discovered.get(0).serverName(), "Discovered server name");
+            assertEquals(tcpPort, discovered.get(0).tcpPort(), "Discovered TCP port");
+
+            // 2. Connect clients: Alice=HYBRID_UDP, Bob=TCP_ONLY, Spectator=HYBRID_UDP, PvE=HYBRID_UDP
+            alice.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
+            bob.client.connect("127.0.0.1", tcpPort, TransportMode.TCP_ONLY);
+            spectator.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
+            pvePlayer.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
+
+            assertTrue(alice.connected.await(3, TimeUnit.SECONDS), "Alice TCP connected");
+            assertTrue(alice.udpBound.await(3, TimeUnit.SECONDS), "Alice UDP bound");
+            assertTrue(bob.connected.await(3, TimeUnit.SECONDS), "Bob TCP connected");
+            assertTrue(spectator.connected.await(3, TimeUnit.SECONDS), "Spectator connected");
+            assertTrue(spectator.udpBound.await(3, TimeUnit.SECONDS), "Spectator UDP bound");
+            assertTrue(pvePlayer.connected.await(3, TimeUnit.SECONDS), "PvE player connected");
+            assertTrue(pvePlayer.udpBound.await(3, TimeUnit.SECONDS), "PvE player UDP bound");
+
+            // 3. Register all 4 accounts
+            alice.client.register("Alice", "pass123", "alice@test.local");
+            bob.client.register("Bob", "pass123", "bob@test.local");
+            spectator.client.register("Charlie", "pass123", "charlie@test.local");
+            pvePlayer.client.register("Dave", "pass123", "dave@test.local");
+
+            assertTrue(alice.authDone.await(3, TimeUnit.SECONDS) && alice.auth.get().success(), "Alice auth");
+            assertTrue(bob.authDone.await(3, TimeUnit.SECONDS) && bob.auth.get().success(), "Bob auth");
+            assertTrue(spectator.authDone.await(3, TimeUnit.SECONDS) && spectator.auth.get().success(), "Charlie auth");
+            assertTrue(pvePlayer.authDone.await(3, TimeUnit.SECONDS) && pvePlayer.auth.get().success(), "Dave auth");
+
+            // 4. Create Room #1 (PvP) and Room #2 (PvE) simultaneously!
+            alice.client.createRoom("PvP Room", GameMode.PVP, 1, 50);
+            assertTrue(alice.joinedRoom.await(3, TimeUnit.SECONDS), "Alice created Room #1");
+            int pvpRoomId = alice.roomState.get().roomId();
+
+            bob.client.joinRoom(pvpRoomId, RoomRole.PLAYER);
+            assertTrue(bob.joinedRoom.await(3, TimeUnit.SECONDS), "Bob joined Room #1");
+
+            spectator.client.joinRoom(pvpRoomId, RoomRole.SPECTATOR);
+            assertTrue(spectator.joinedRoom.await(3, TimeUnit.SECONDS), "Charlie joined Room #1 as Spectator");
+            assertEquals(RoomRole.SPECTATOR, spectator.roomState.get().yourRole(), "Charlie role is SPECTATOR");
+
+            pvePlayer.client.createRoom("PvE Arena", GameMode.PVE, 1, 50);
+            assertTrue(pvePlayer.joinedRoom.await(3, TimeUnit.SECONDS), "Dave created Room #2 (PvE)");
+            int pveRoomId = pvePlayer.roomState.get().roomId();
+            assertTrue(pvpRoomId != pveRoomId, "Two distinct rooms active simultaneously");
+
+            // 5. Start BOTH matches concurrently
+            alice.client.setReady(true);
+            bob.client.setReady(true);
+            pvePlayer.client.setReady(true);
+
+            // Send inputs: Alice via UDP, Bob via TCP, Spectator input (must be ignored!), Dave via UDP
+            for (int i = 0; i < 6; i++) {
+                alice.client.sendPlayerInput(pvpRoomId, InputMask.RIGHT);
+                bob.client.sendPlayerInput(pvpRoomId, InputMask.LEFT);
+                spectator.client.sendPlayerInput(pvpRoomId, InputMask.BOMB);
+                pvePlayer.client.sendPlayerInput(pveRoomId, InputMask.DOWN);
+                Thread.sleep(35);
+            }
+
+            assertTrue(alice.snapshotReceived.await(3, TimeUnit.SECONDS), "Alice received snapshots");
+            assertTrue(bob.snapshotReceived.await(3, TimeUnit.SECONDS), "Bob received snapshots");
+            assertTrue(spectator.snapshotReceived.await(3, TimeUnit.SECONDS), "Spectator received live snapshots");
+            assertTrue(pvePlayer.snapshotReceived.await(3, TimeUnit.SECONDS), "PvE room received live snapshots");
+
+            // Verify parallel TCP & UDP transport actually routed differently!
+            assertTrue(alice.client.getStats().udpReceived.get() > 0, "Alice received game frames via UDP");
+            assertTrue(alice.client.getStats().udpSent.get() > 0, "Alice sent inputs via UDP");
+            assertEquals(0L, bob.client.getStats().udpReceived.get(), "Bob in TCP_ONLY used zero UDP");
+            assertTrue(bob.client.getStats().tcpReceived.get() > 3, "Bob received game frames via TCP");
+            assertTrue(spectator.client.getStats().udpReceived.get() > 0, "Spectator received live UDP stream");
+            assertTrue(alice.lastSnapshot.get().players().get(0).x() > 1.5f, "Alice moved right via UDP input");
+            assertTrue(bob.lastSnapshot.get().players().get(1).x() < 11.5f, "Bob moved left via TCP input");
+
+            // 6. Test Room Chat from spectator & Global Chat
+            spectator.client.sendChat(ChatChannel.ROOM, "Болею за обоих!");
+            assertTrue(alice.spectatorChatReceived.await(3, TimeUnit.SECONDS), "Alice received spectator room chat");
+            assertTrue(alice.chats.stream().anyMatch(m -> m.text().contains("Болею за обоих!")
+                    && m.senderRole() == RoomRole.SPECTATOR), "Spectator role tag preserved in room chat");
+            assertTrue(spectator.achReceived.await(3, TimeUnit.SECONDS), "Spectator received live achievement push");
+            assertTrue(spectator.unlockedAchs.stream().anyMatch(a -> a.code().equals("SPECTATOR_FAN")),
+                    "SPECTATOR_FAN achievement unlocked");
+
+            pvePlayer.client.sendChat(ChatChannel.GLOBAL, "Всем привет в лобби!");
+            assertTrue(alice.globalChatReceived.await(3, TimeUnit.SECONDS), "Global chat broadcast delivered");
+
+            // 7. End PvP match via Bob leaving -> Alice wins & Top-Scores updated!
+            bob.client.leaveRoom();
+            assertTrue(alice.matchEnded.await(3, TimeUnit.SECONDS), "Alice received MATCH_END on forfeit");
+
+            alice.client.requestTopScores(10);
+            assertTrue(alice.topScoresReceived.await(3, TimeUnit.SECONDS), "Top-Scores received");
+            assertTrue(alice.topScores.get().stream().anyMatch(s -> s.username().equals("Alice") && s.wins() >= 1),
+                    "Alice win persisted in SQLite Top-Scores");
+        } finally {
+            alice.client.disconnect("test end");
+            bob.client.disconnect("test end");
+            spectator.client.disconnect("test end");
+            pvePlayer.client.disconnect("test end");
+            server.stop();
+            Files.deleteIfExists(dbPath);
+            Files.deleteIfExists(Path.of(dbPath + "-wal"));
+            Files.deleteIfExists(Path.of(dbPath + "-shm"));
+            Files.deleteIfExists(keyPath);
+            Files.deleteIfExists(tmpDir);
+        }
+    }
+}
