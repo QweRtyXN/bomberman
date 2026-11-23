@@ -39,6 +39,7 @@ public final class TestRunner {
         runSuite("NetworkIntegrationTest (Live TCP+UDP, Broadcast, Multi-Room 1v1, Spectator, Chat)", NetworkIntegrationTest::runAll);
         runSuite("SharedModelsTest (binary boundaries, enums)", SharedModelsTest::runAll);
         runSuite("MapGeneratorTest (50 seeds invariants)", MapGeneratorTest::runAll);
+        runSuite("ServiceUnitTest (AuthService, AchievementService)", ServiceUnitTest::runAll);
 
         System.out.println("=== ALL SUITES PASSED (" + assertions + " assertions) ===");
     }
