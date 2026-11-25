@@ -36,6 +36,35 @@ public final class StorageCryptoTest {
         assertTrue(!CryptoUtil.verifyPassword("WrongPass!", salt1, hash1), "Wrong password rejected");
     }
 
+    private static void testCryptoUniquenessAndSqlInjection() throws Exception {
+        byte[] s1 = CryptoUtil.generateSalt();
+        byte[] s2 = CryptoUtil.generateSalt();
+        assertTrue(!java.util.Arrays.equals(s1, s2), "Salts must differ");
+        byte[] h1 = CryptoUtil.hashPassword("samePass", s1);
+        byte[] h2 = CryptoUtil.hashPassword("samePass", s2);
+        assertTrue(!java.util.Arrays.equals(h1, h2), "PBKDF2 hashes with different salts must differ");
+ 
+        Path tmp = Files.createTempDirectory("bmb-sec-");
+        Path dbPath = tmp.resolve("sec.db");
+        Path keyPath = tmp.resolve("sec.key");
+        try (DatabaseManager db = new DatabaseManager(dbPath, keyPath)) {
+            var key = CryptoUtil.loadOrCreateAesKey(keyPath);
+            var e1 = CryptoUtil.encryptAesGcm("user@mail.ru", key);
+            var e2 = CryptoUtil.encryptAesGcm("user@mail.ru", key);
+            assertTrue(!java.util.Arrays.equals(e1.iv(), e2.iv()), "GCM IVs must be unique");
+            assertTrue(!java.util.Arrays.equals(e1.ciphertext(), e2.ciphertext()), "Ciphertexts must differ");
+ 
+            var inj = db.authenticateUser("admin' OR '1'='1", "anything");
+            assertTrue(!inj.success(), "SQL injection login must fail");
+        } finally {
+            Files.deleteIfExists(dbPath);
+            Files.deleteIfExists(Path.of(dbPath + "-wal"));
+            Files.deleteIfExists(Path.of(dbPath + "-shm"));
+            Files.deleteIfExists(keyPath);
+            Files.deleteIfExists(tmp);
+        }
+    }
+
     private static void testSqliteEncryptedFieldsTopScoresAndAchievements() throws Exception {
         Path tmpDir = Files.createTempDirectory("bomberman-test-db");
         Path dbPath = tmpDir.resolve("test.db");
