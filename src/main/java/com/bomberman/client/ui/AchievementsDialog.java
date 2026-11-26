@@ -3,6 +3,7 @@ package com.bomberman.client.ui;
 import com.bomberman.shared.model.AchievementInfo;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.text.SimpleDateFormat;
@@ -10,36 +11,36 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Modal window displaying all server achievements and unlock progress for the authenticated user.
+ * Pixel-art modal dialog displaying all 8 server achievements and unlock progress.
  */
 public class AchievementsDialog extends JDialog {
     public AchievementsDialog(Frame owner, List<AchievementInfo> items) {
-        super(owner, "Достижения игрока (Achievements)", true);
-        setSize(660, 400);
+        super(owner, "ДОСТИЖЕНИЯ ИГРОКА (ACHIEVEMENTS)", true);
+        setSize(700, 430);
         setLocationRelativeTo(owner);
 
-        JPanel root = new JPanel(new BorderLayout(10, 10));
-        root.setBackground(Theme.BG_DARK);
-        root.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        PixelPanel root = new PixelPanel(Theme.BG_PANEL);
+        root.setLayout(new BorderLayout(10, 12));
+        root.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 
         long unlockedCount = items.stream().filter(AchievementInfo::unlocked).count();
         JLabel title = Theme.createLabel(
-                String.format("Достижения: %d / %d", unlockedCount, items.size()),
-                Theme.FONT_TITLE, Theme.ACCENT_PURPLE);
+                String.format("ДОСТИЖЕНИЯ: %d / %d", unlockedCount, items.size()),
+                Theme.pixelFont(13f), Theme.ACCENT_PURPLE_HI);
         root.add(title, BorderLayout.NORTH);
 
         DefaultTableModel model = new DefaultTableModel(
-                new Object[]{"Статус", "Достижение", "Описание", "Получено"}, 0) {
+                new Object[]{"СТАТУС", "ДОСТИЖЕНИЕ", "ОПИСАНИЕ", "ПОЛУЧЕНО"}, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
                 return false;
             }
         };
 
-        SimpleDateFormat fmt = new SimpleDateFormat("dd.MM.yyyy HH:mm");
+        SimpleDateFormat fmt = new SimpleDateFormat("dd.MM.yy HH:mm");
         for (AchievementInfo a : items) {
             model.addRow(new Object[]{
-                    a.unlocked() ? "✓ Открыто" : "— Закрыто",
+                    a.unlocked() ? "ОТКРЫТО" : "ЗАКРЫТО",
                     a.title(),
                     a.description(),
                     a.unlocked() ? fmt.format(new Date(a.unlockedAtMs())) : "—"
@@ -47,29 +48,48 @@ public class AchievementsDialog extends JDialog {
         }
 
         JTable table = new JTable(model);
-        table.setBackground(Theme.BG_CARD);
-        table.setForeground(Theme.TEXT_PRIMARY);
-        table.setRowHeight(28);
-        table.setFont(Theme.FONT_BODY);
-        table.getTableHeader().setBackground(Theme.BG_PANEL);
-        table.getTableHeader().setForeground(Theme.TEXT_PRIMARY);
-        table.getTableHeader().setFont(Theme.FONT_BOLD);
-        table.getColumnModel().getColumn(0).setPreferredWidth(90);
+        Theme.styleTable(table);
+        table.getColumnModel().getColumn(0).setPreferredWidth(92);
         table.getColumnModel().getColumn(1).setPreferredWidth(150);
-        table.getColumnModel().getColumn(2).setPreferredWidth(290);
-        table.getColumnModel().getColumn(3).setPreferredWidth(120);
+        table.getColumnModel().getColumn(2).setPreferredWidth(300);
+        table.getColumnModel().getColumn(3).setPreferredWidth(118);
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.getViewport().setBackground(Theme.BG_CARD);
-        root.add(scroll, BorderLayout.CENTER);
+        DefaultTableCellRenderer achRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object val, boolean sel,
+                                                           boolean focus, int row, int col) {
+                JLabel c = (JLabel) super.getTableCellRendererComponent(t, val, sel, false, row, col);
+                c.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+                if (!sel) {
+                    c.setBackground(row % 2 == 0 ? Theme.BG_INPUT : new Color(0x131829));
+                    boolean isUnlocked = "ОТКРЫТО".equals(t.getValueAt(row, 0));
+                    if (col == 0) {
+                        c.setForeground(isUnlocked ? Theme.ACCENT_GREEN_HI : Theme.TEXT_MUTED);
+                    } else if (col == 1) {
+                        c.setForeground(isUnlocked ? Theme.ACCENT_GOLD : Theme.TEXT_MUTED);
+                    } else {
+                        c.setForeground(isUnlocked ? Theme.TEXT_PRIMARY : Theme.TEXT_MUTED);
+                    }
+                }
+                return c;
+            }
+        };
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(achRenderer);
+        }
+        root.add(Theme.createPixelScroll(table), BorderLayout.CENTER);
 
-        JButton closeBtn = Theme.createButton("Закрыть", Theme.ACCENT_BLUE);
+        PixelButton closeBtn = Theme.createBlueButton("ЗАКРЫТЬ");
         closeBtn.addActionListener(e -> dispose());
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bottom.setOpaque(false);
         bottom.add(closeBtn);
         root.add(bottom, BorderLayout.SOUTH);
 
-        setContentPane(root);
+        JPanel outer = new JPanel(new BorderLayout());
+        outer.setBackground(Theme.BG_DARK);
+        outer.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        outer.add(root, BorderLayout.CENTER);
+        setContentPane(outer);
     }
 }

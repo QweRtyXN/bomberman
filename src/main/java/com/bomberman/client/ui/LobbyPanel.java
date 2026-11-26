@@ -3,7 +3,11 @@ package com.bomberman.client.ui;
 import com.bomberman.shared.model.*;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -11,8 +15,8 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Lobby hub displaying all simultaneous active rooms, room creation,
- * join/spectate controls, Top-Scores / Achievements launchers, and Global Chat.
+ * Retro pixel-art lobby hub displaying simultaneous active rooms,
+ * room creation, join/spectate controls, Top-Scores/Achievements buttons, and colored Global Chat.
  */
 public class LobbyPanel extends JPanel {
     public interface LobbyActions {
@@ -26,40 +30,71 @@ public class LobbyPanel extends JPanel {
     }
 
     private final LobbyActions actions;
-    private final JLabel userLabel = Theme.createLabel("Игрок: —", Theme.FONT_SUBTITLE, Theme.TEXT_PRIMARY);
-    private final JLabel transportLabel = Theme.createLabel("Транспорт: —", Theme.FONT_MONO, Theme.ACCENT_GOLD);
+    private final JLabel userLabel = Theme.createLabel("ИГРОК: —", Theme.pixelFont(10.5f), Theme.TEXT_PRIMARY);
+    private final JLabel transportLabel = Theme.createLabel("ТРАНСПОРТ: —", Theme.FONT_MONO, Theme.ACCENT_GREEN_HI);
 
     private final DefaultTableModel roomTableModel;
     private final JTable roomTable;
     private List<RoomInfo> cachedRooms = new ArrayList<>();
 
-    private final JTextArea globalChatArea = new JTextArea();
-    private final JTextField chatInput = Theme.createTextField("", 20);
-    private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss");
+    private final JTextPane globalChatPane = new JTextPane();
+    private final JTextField chatInput = Theme.createTextField("", 18);
+    private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm");
 
     public LobbyPanel(LobbyActions actions) {
         this.actions = actions;
         setLayout(new BorderLayout(10, 10));
         setBackground(Theme.BG_DARK);
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
 
-        // Top bar
-        JPanel topBar = new JPanel(new BorderLayout(10, 0));
-        topBar.setBackground(Theme.BG_PANEL);
+        // 1. Top Pixel Header Bar
+        PixelPanel topBar = new PixelPanel(Theme.BG_PANEL);
+        topBar.setLayout(new BorderLayout(10, 0));
         topBar.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
 
-        JPanel leftInfo = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
-        leftInfo.setOpaque(false);
-        leftInfo.add(userLabel);
-        leftInfo.add(transportLabel);
-        topBar.add(leftInfo, BorderLayout.WEST);
+        JPanel leftProfile = new JPanel(new BorderLayout(12, 0));
+        leftProfile.setOpaque(false);
+        leftProfile.add(new JLabel(PixelSprites.createPlayerIcon(0, 2)), BorderLayout.WEST);
 
-        JPanel topButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel infoCol = new JPanel();
+        infoCol.setLayout(new BoxLayout(infoCol, BoxLayout.Y_AXIS));
+        infoCol.setOpaque(false);
+        infoCol.add(userLabel);
+        infoCol.add(Box.createVerticalStrut(4));
+
+        JPanel ledRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        ledRow.setOpaque(false);
+        JPanel led = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                PixelSprites.drawPixelLed(g2, 1, 2, Theme.ACCENT_GREEN_HI);
+                g2.dispose();
+            }
+        };
+        led.setOpaque(false);
+        led.setPreferredSize(new Dimension(13, 14));
+        ledRow.add(led);
+        ledRow.add(Box.createHorizontalStrut(6));
+        ledRow.add(transportLabel);
+        ledRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        userLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        infoCol.add(ledRow);
+        leftProfile.add(infoCol, BorderLayout.CENTER);
+        topBar.add(leftProfile, BorderLayout.WEST);
+
+        JPanel topButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
         topButtons.setOpaque(false);
-        JButton scoresBtn = Theme.createButton("Топ-игроки", Theme.ACCENT_GOLD.darker());
-        JButton achBtn = Theme.createButton("Достижения", Theme.ACCENT_PURPLE);
-        JButton refreshBtn = Theme.createButton("Обновить", Theme.BG_CARD);
-        JButton logoutBtn = Theme.createButton("Выход", Theme.ACCENT_RED);
+        PixelButton scoresBtn = Theme.createGoldButton("ТОП-ИГРОКИ");
+        PixelButton achBtn = Theme.createPurpleButton("АЧИВКИ");
+        PixelButton refreshBtn = Theme.createNeutralButton("ОБНОВ.");
+        PixelButton logoutBtn = Theme.createRedButton("ВЫХОД");
+
+        scoresBtn.setFont(Theme.FONT_BTN_SM);
+        achBtn.setFont(Theme.FONT_BTN_SM);
+        refreshBtn.setFont(Theme.FONT_BTN_SM);
+        logoutBtn.setFont(Theme.FONT_BTN_SM);
 
         scoresBtn.addActionListener(e -> actions.onRequestTopScores());
         achBtn.addActionListener(e -> actions.onRequestAchievements());
@@ -73,38 +108,31 @@ public class LobbyPanel extends JPanel {
         topBar.add(topButtons, BorderLayout.EAST);
         add(topBar, BorderLayout.NORTH);
 
-        // Center split: Rooms (left) + Global Chat (right)
+        // 2. Left Panel: Active Rooms Table
         roomTableModel = new DefaultTableModel(
-                new Object[]{"ID", "Комната", "Режим", "Игроки", "Зрители", "Раунды", "Статус"}, 0) {
+                new Object[]{"ID", "КОМНАТА", "РЕЖИМ", "ИГРОКИ", "ЗРИТ.", "РАУНД.", "СТАТУС"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
         roomTable = new JTable(roomTableModel);
-        roomTable.setBackground(Theme.BG_CARD);
-        roomTable.setForeground(Theme.TEXT_PRIMARY);
-        roomTable.setSelectionBackground(Theme.ACCENT_BLUE);
-        roomTable.setSelectionForeground(Color.WHITE);
-        roomTable.setRowHeight(26);
-        roomTable.setFont(Theme.FONT_BODY);
-        roomTable.getTableHeader().setBackground(Theme.BG_PANEL);
-        roomTable.getTableHeader().setForeground(Theme.TEXT_PRIMARY);
-        roomTable.getTableHeader().setFont(Theme.FONT_BOLD);
+        Theme.styleTable(roomTable);
         roomTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        installRoomTableRenderers();
 
-        JPanel roomsPanel = new JPanel(new BorderLayout(8, 8));
-        roomsPanel.setBackground(Theme.BG_PANEL);
-        roomsPanel.setBorder(Theme.cardBorder("Активные игровые комнаты (многопользовательский сервер)"));
-        JScrollPane tableScroll = new JScrollPane(roomTable);
-        tableScroll.getViewport().setBackground(Theme.BG_CARD);
-        roomsPanel.add(tableScroll, BorderLayout.CENTER);
+        PixelPanel roomsPanel = new PixelPanel(Theme.BG_PANEL);
+        roomsPanel.setLayout(new BorderLayout(8, 10));
+        roomsPanel.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
+        roomsPanel.add(Theme.createLabel("АКТИВНЫЕ ИГРОВЫЕ КОМНАТЫ", Theme.pixelFont(10.5f), Theme.ACCENT_GOLD),
+                BorderLayout.NORTH);
+        roomsPanel.add(Theme.createPixelScroll(roomTable), BorderLayout.CENTER);
 
-        JPanel roomButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel roomButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
         roomButtons.setOpaque(false);
-        JButton createBtn = Theme.createButton("+ Создать игру", Theme.ACCENT_GREEN);
-        JButton joinBtn = Theme.createButton("Войти игроком", Theme.ACCENT_BLUE);
-        JButton spectateBtn = Theme.createButton("Смотреть (Spectator)", Theme.ACCENT_PURPLE);
+        PixelButton createBtn = Theme.createGreenButton("+ СОЗДАТЬ ИГРУ");
+        PixelButton joinBtn = Theme.createBlueButton("ВОЙТИ ИГРОКОМ");
+        PixelButton spectateBtn = Theme.createPurpleButton("СМОТРЕТЬ (SPEC)");
 
         createBtn.addActionListener(e -> openCreateRoomDialog());
         joinBtn.addActionListener(e -> joinSelected(RoomRole.PLAYER));
@@ -115,25 +143,25 @@ public class LobbyPanel extends JPanel {
         roomButtons.add(spectateBtn);
         roomsPanel.add(roomButtons, BorderLayout.SOUTH);
 
-        // Global chat panel
-        JPanel chatPanel = new JPanel(new BorderLayout(6, 6));
-        chatPanel.setBackground(Theme.BG_PANEL);
-        chatPanel.setBorder(Theme.cardBorder("Общий чат лобби"));
-        chatPanel.setPreferredSize(new Dimension(320, 400));
+        // 3. Right Panel: Global Lobby Chat
+        PixelPanel chatPanel = new PixelPanel(Theme.BG_PANEL);
+        chatPanel.setLayout(new BorderLayout(6, 10));
+        chatPanel.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
+        chatPanel.setPreferredSize(new Dimension(330, 420));
+        chatPanel.add(Theme.createLabel("ОБЩИЙ ЧАТ ЛОББИ", Theme.pixelFont(10.5f), Theme.ACCENT_CYAN),
+                BorderLayout.NORTH);
 
-        globalChatArea.setEditable(false);
-        globalChatArea.setLineWrap(true);
-        globalChatArea.setWrapStyleWord(true);
-        globalChatArea.setBackground(Theme.BG_DARK);
-        globalChatArea.setForeground(Theme.TEXT_PRIMARY);
-        globalChatArea.setFont(Theme.FONT_BODY);
+        globalChatPane.setEditable(false);
+        globalChatPane.setBackground(Theme.BG_INPUT);
+        globalChatPane.setForeground(Theme.TEXT_PRIMARY);
+        globalChatPane.setFont(Theme.FONT_BODY);
+        globalChatPane.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        chatPanel.add(Theme.createPixelScroll(globalChatPane), BorderLayout.CENTER);
 
-        JScrollPane chatScroll = new JScrollPane(globalChatArea);
-        chatPanel.add(chatScroll, BorderLayout.CENTER);
-
-        JPanel chatBottom = new JPanel(new BorderLayout(6, 0));
+        JPanel chatBottom = new JPanel(new BorderLayout(8, 0));
         chatBottom.setOpaque(false);
-        JButton sendBtn = Theme.createButton("Отпр.", Theme.ACCENT_BLUE);
+        PixelButton sendBtn = Theme.createBlueButton("OK");
+        sendBtn.setPreferredSize(new Dimension(64, 38));
         Runnable doSend = () -> {
             String txt = chatInput.getText().trim();
             if (!txt.isEmpty()) {
@@ -147,38 +175,88 @@ public class LobbyPanel extends JPanel {
         chatBottom.add(sendBtn, BorderLayout.EAST);
         chatPanel.add(chatBottom, BorderLayout.SOUTH);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, roomsPanel, chatPanel);
-        split.setResizeWeight(0.68);
-        split.setBackground(Theme.BG_DARK);
-        split.setBorder(null);
-        add(split, BorderLayout.CENTER);
+        JPanel centerGrid = new JPanel(new BorderLayout(10, 0));
+        centerGrid.setOpaque(false);
+        centerGrid.add(roomsPanel, BorderLayout.CENTER);
+        centerGrid.add(chatPanel, BorderLayout.EAST);
+        add(centerGrid, BorderLayout.CENTER);
+    }
+
+    private void installRoomTableRenderers() {
+        roomTable.getColumnModel().getColumn(0).setPreferredWidth(46);
+        roomTable.getColumnModel().getColumn(1).setPreferredWidth(145);
+        roomTable.getColumnModel().getColumn(2).setPreferredWidth(92);
+        roomTable.getColumnModel().getColumn(3).setPreferredWidth(175);
+        roomTable.getColumnModel().getColumn(4).setPreferredWidth(54);
+        roomTable.getColumnModel().getColumn(5).setPreferredWidth(68);
+        roomTable.getColumnModel().getColumn(6).setPreferredWidth(105);
+
+        DefaultTableCellRenderer colored = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object val, boolean sel,
+                                                           boolean focus, int row, int col) {
+                JLabel c = (JLabel) super.getTableCellRendererComponent(t, val, sel, false, row, col);
+                c.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+                if (!sel) {
+                    c.setBackground(row % 2 == 0 ? Theme.BG_INPUT : new Color(0x131829));
+                    String s = val == null ? "" : val.toString();
+                    if (col == 0) c.setForeground(Theme.ACCENT_GOLD);
+                    else if (col == 2) c.setForeground(s.contains("PvE") ? Theme.ACCENT_CYAN : Theme.TEXT_PRIMARY);
+                    else if (col == 4) c.setForeground(Theme.ACCENT_PURPLE_HI);
+                    else if (col == 6) {
+                        if (s.contains("ОЖИДАНИЕ")) c.setForeground(Theme.ACCENT_GREEN_HI);
+                        else if (s.contains("МАТЧ")) c.setForeground(Theme.ACCENT_ORANGE);
+                        else c.setForeground(Theme.TEXT_MUTED);
+                    } else {
+                        c.setForeground(Theme.TEXT_PRIMARY);
+                    }
+                }
+                return c;
+            }
+        };
+        for (int i = 0; i < roomTable.getColumnCount(); i++) {
+            roomTable.getColumnModel().getColumn(i).setCellRenderer(colored);
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setColor(Theme.BG_DOT);
+        for (int y = 8; y < getHeight(); y += 16) {
+            for (int x = 8; x < getWidth(); x += 16) {
+                g2.fillRect(x, y, 2, 2);
+            }
+        }
+        g2.dispose();
     }
 
     public void setUserInfo(AuthResult auth, String transportDesc) {
-        userLabel.setText(String.format("Игрок: %s  |  Очки: %d  |  W/L: %d/%d",
-                auth.username(), auth.totalScore(), auth.wins(), auth.losses()));
-        transportLabel.setText(transportDesc);
+        userLabel.setText(String.format("%s  |  %d PTS  |  W/L: %d/%d",
+                auth.username().toUpperCase(), auth.totalScore(), auth.wins(), auth.losses()));
+        transportLabel.setText(transportDesc.toUpperCase());
     }
 
     public void setTransportText(String text) {
-        transportLabel.setText(text);
+        transportLabel.setText(text.toUpperCase());
     }
 
     public void updateRoomList(List<RoomInfo> rooms) {
         this.cachedRooms = new ArrayList<>(rooms);
         roomTableModel.setRowCount(0);
         for (RoomInfo r : rooms) {
-            String modeStr = r.mode() == GameMode.PVE ? "PvE (vs Bot)" : "1v1 PvP";
+            String modeStr = r.mode() == GameMode.PVE ? "PvE Bot" : "1v1 PvP";
             String statusStr = switch (r.status()) {
-                case WAITING -> "Ожидание";
-                case PLAYING -> "Идёт матч";
-                case FINISHED -> "Завершён";
+                case WAITING -> "ОЖИДАНИЕ";
+                case PLAYING -> "ИДЁТ МАТЧ";
+                case FINISHED -> "ЗАВЕРШЁН";
             };
             String playersStr = r.playerCount() + "/" + r.maxPlayers()
                     + (r.player1Name().isEmpty() ? "" : " [" + r.player1Name()
                     + (r.player2Name().isEmpty() ? "" : " vs " + r.player2Name()) + "]");
             roomTableModel.addRow(new Object[]{
-                    r.roomId(), r.roomName(), modeStr, playersStr,
+                    "#" + r.roomId(), r.roomName(), modeStr, playersStr,
                     r.spectatorCount(), "до " + r.roundsToWin(), statusStr
             });
         }
@@ -186,8 +264,22 @@ public class LobbyPanel extends JPanel {
 
     public void appendChat(ChatMessage msg) {
         String ts = timeFmt.format(new Date(msg.timestampMs()));
-        globalChatArea.append(String.format("[%s] %s: %s%n", ts, msg.senderName(), msg.text()));
-        globalChatArea.setCaretPosition(globalChatArea.getDocument().getLength());
+        StyledDocument doc = globalChatPane.getStyledDocument();
+        try {
+            appendStyled(doc, "[" + ts + "] ", Theme.TEXT_MUTED);
+            appendStyled(doc, msg.senderName() + ": ", Theme.ACCENT_CYAN);
+            appendStyled(doc, msg.text() + "\n", Theme.TEXT_PRIMARY);
+            globalChatPane.setCaretPosition(doc.getLength());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void appendStyled(StyledDocument doc, String text, Color color) throws Exception {
+        SimpleAttributeSet attrs = new SimpleAttributeSet();
+        StyleConstants.setForeground(attrs, color);
+        StyleConstants.setFontFamily(attrs, Theme.FONT_BODY.getFamily());
+        StyleConstants.setFontSize(attrs, 13);
+        doc.insertString(doc.getLength(), text, attrs);
     }
 
     private void joinSelected(RoomRole role) {
@@ -206,21 +298,23 @@ public class LobbyPanel extends JPanel {
                 "1v1 PvP (Игрок против Игрока)",
                 "PvE (Игрок против Серверного Бота)"
         });
+        Theme.styleComboBox(modeBox);
         JSpinner roundsSpinner = new JSpinner(new SpinnerNumberModel(2, 1, 5, 1));
         JSpinner blocksSpinner = new JSpinner(new SpinnerNumberModel(60, 30, 80, 5));
 
-        JPanel form = new JPanel(new GridLayout(4, 2, 8, 8));
-        form.setBackground(Theme.BG_PANEL);
-        form.add(Theme.createLabel("Название комнаты:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
+        PixelPanel form = new PixelPanel(Theme.BG_PANEL);
+        form.setLayout(new GridLayout(4, 2, 10, 10));
+        form.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        form.add(Theme.createLabel("НАЗВАНИЕ:", Theme.FONT_BOLD, Theme.ACCENT_GOLD));
         form.add(nameField);
-        form.add(Theme.createLabel("Режим игры:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
+        form.add(Theme.createLabel("РЕЖИМ ИГРЫ:", Theme.FONT_BOLD, Theme.ACCENT_GOLD));
         form.add(modeBox);
-        form.add(Theme.createLabel("Побед в раундах:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
+        form.add(Theme.createLabel("ПОБЕД В РАУНДАХ:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
         form.add(roundsSpinner);
-        form.add(Theme.createLabel("Кирпичи на карте (%):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
+        form.add(Theme.createLabel("КИРПИЧИ (%):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
         form.add(blocksSpinner);
 
-        int res = JOptionPane.showConfirmDialog(this, form, "Создать новую игру",
+        int res = JOptionPane.showConfirmDialog(this, form, "СОЗДАТЬ НОВУЮ ИГРУ",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (res == JOptionPane.OK_OPTION) {
             GameMode mode = modeBox.getSelectedIndex() == 1 ? GameMode.PVE : GameMode.PVP;

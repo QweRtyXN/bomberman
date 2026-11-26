@@ -5,6 +5,9 @@ import com.bomberman.shared.Constants;
 import com.bomberman.shared.model.*;
 
 import javax.swing.*;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.text.SimpleDateFormat;
@@ -13,12 +16,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Active game room screen featuring:
- * - 2D primitive ArenaCanvas
- * - Live HUD (scores, rounds, timer, power-ups)
- * - Live Network Monitor with real-time Hybrid (TCP+UDP) / TCP-Only switcher
- * - Room Chat & Spectators list
- * - Cross-platform WASD / Arrow / Space input polling (disabled in Spectator Mode)
+ * Retro pixel-art active game room screen featuring:
+ * - 16x16 pixel-art ArenaCanvas
+ * - Arcade HUD with Bomberman portraits, scores, power-ups, and pixel clock
+ * - Live TCP/UDP network telemetry strip with pixel LED and hot protocol switcher
+ * - Color-coded Room Chat and Spectators panel
  */
 public class GamePanel extends JPanel {
     public interface GameActions {
@@ -33,24 +35,29 @@ public class GamePanel extends JPanel {
     private final NetworkStats stats;
     private final ArenaCanvas canvas = new ArenaCanvas();
 
-    private final JLabel p1Hud = Theme.createLabel("P1: —", Theme.FONT_BOLD, Theme.ACCENT_BLUE);
-    private final JLabel centerHud = Theme.createLabel("Ожидание", Theme.FONT_SUBTITLE, Theme.ACCENT_GOLD);
-    private final JLabel p2Hud = Theme.createLabel("P2: —", Theme.FONT_BOLD, Theme.ACCENT_RED);
+    private final JLabel p1TitleHud = Theme.createLabel("P1: —", Theme.pixelFont(11f), Theme.ACCENT_BLUE);
+    private final JLabel p1SubHud = Theme.createLabel("0 PTS • B:1 R:2 S:0", Theme.FONT_MONO, Theme.TEXT_PRIMARY);
+    private final JLabel roundTitleHud = Theme.createLabel("ОЖИДАНИЕ", Theme.FONT_MONO, Theme.TEXT_MUTED);
+    private final JLabel timerClockHud = Theme.createLabel("--:--", Theme.pixelFont(14f), Theme.ACCENT_GOLD);
+    private final JLabel p2TitleHud = Theme.createLabel("P2: —", Theme.pixelFont(11f), Theme.ACCENT_RED);
+    private final JLabel p2SubHud = Theme.createLabel("0 PTS • B:1 R:2 S:0", Theme.FONT_MONO, Theme.TEXT_PRIMARY);
 
-    private final JLabel netStatsLabel = Theme.createLabel("TCP: 0/0 | UDP: 0/0 | Ping: 0 ms",
-            Theme.FONT_MONO, Theme.TEXT_MUTED);
+    private final JLabel netStatsLabel = Theme.createLabel("TCP: 0/0 | UDP: 0/0 | PING: 0ms",
+            Theme.FONT_MONO, Theme.TEXT_PRIMARY);
     private final JComboBox<String> transportSwitcher = new JComboBox<>(new String[]{
             "TCP + UDP (гибрид)", "Только TCP"
     });
     private boolean suppressTransportEvent = false;
+    private volatile Color netLedColor = Theme.ACCENT_GREEN_HI;
 
-    private final JLabel roomInfoLabel = Theme.createLabel("Комната: —", Theme.FONT_BOLD, Theme.TEXT_PRIMARY);
-    private final JLabel spectatorsLabel = Theme.createLabel("Зрители (0): —", Theme.FONT_BODY, Theme.ACCENT_PURPLE);
-    private final JButton readyBtn = Theme.createButton("Готов к игре", Theme.ACCENT_GREEN);
+    private final JLabel roomInfoLabel = Theme.createLabel("КОМНАТА #—", Theme.pixelFont(9.5f), Theme.ACCENT_GOLD);
+    private final JLabel modeInfoLabel = Theme.createLabel("Режим: —", Theme.FONT_BODY, Theme.TEXT_PRIMARY);
+    private final JLabel spectatorsLabel = Theme.createLabel("Зрители (0): нет", Theme.FONT_BODY, Theme.ACCENT_PURPLE_HI);
+    private final PixelButton readyBtn = Theme.createGreenButton("ГОТОВ!");
 
-    private final JTextArea roomChatArea = new JTextArea();
-    private final JTextField roomChatInput = Theme.createTextField("", 16);
-    private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss");
+    private final JTextPane roomChatPane = new JTextPane();
+    private final JTextField roomChatInput = Theme.createTextField("", 15);
+    private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm");
 
     private final Set<Integer> pressedKeys = ConcurrentHashMap.newKeySet();
     private final Timer inputAndHudTimer;
@@ -67,29 +74,84 @@ public class GamePanel extends JPanel {
         setLayout(new BorderLayout(8, 8));
         setBackground(Theme.BG_DARK);
         setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        Theme.styleComboBox(transportSwitcher);
 
-        // Top HUD + Network Monitor strip
+        // 1. NORTH: Top Arcade HUD + Network Telemetry Strip
         JPanel northContainer = new JPanel();
         northContainer.setLayout(new BoxLayout(northContainer, BoxLayout.Y_AXIS));
-        northContainer.setBackground(Theme.BG_DARK);
+        northContainer.setOpaque(false);
 
-        JPanel hudBar = new JPanel(new BorderLayout(12, 0));
-        hudBar.setBackground(Theme.BG_PANEL);
+        PixelPanel hudBar = new PixelPanel(Theme.BG_PANEL);
+        hudBar.setLayout(new BorderLayout(12, 0));
         hudBar.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        hudBar.add(p1Hud, BorderLayout.WEST);
-        centerHud.setHorizontalAlignment(SwingConstants.CENTER);
-        hudBar.add(centerHud, BorderLayout.CENTER);
-        p2Hud.setHorizontalAlignment(SwingConstants.RIGHT);
-        hudBar.add(p2Hud, BorderLayout.EAST);
 
-        JPanel netBar = new JPanel(new BorderLayout(10, 0));
-        netBar.setBackground(Theme.BG_CARD);
-        netBar.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
-        netBar.add(netStatsLabel, BorderLayout.WEST);
+        // Left: P1 portrait + text
+        JPanel p1Box = new JPanel(new BorderLayout(10, 0));
+        p1Box.setOpaque(false);
+        p1Box.add(new JLabel(PixelSprites.createPlayerIcon(0, 2)), BorderLayout.WEST);
+        JPanel p1Text = new JPanel();
+        p1Text.setLayout(new BoxLayout(p1Text, BoxLayout.Y_AXIS));
+        p1Text.setOpaque(false);
+        p1Text.add(p1TitleHud);
+        p1Text.add(Box.createVerticalStrut(4));
+        p1Text.add(p1SubHud);
+        p1Box.add(p1Text, BorderLayout.CENTER);
+        hudBar.add(p1Box, BorderLayout.WEST);
+
+        // Center: Sunken pixel round & timer badge
+        PixelPanel clockBox = new PixelPanel(Theme.BG_INPUT, true);
+        clockBox.setLayout(new BoxLayout(clockBox, BoxLayout.Y_AXIS));
+        clockBox.setBorder(BorderFactory.createEmptyBorder(5, 22, 6, 22));
+        roundTitleHud.setAlignmentX(Component.CENTER_ALIGNMENT);
+        timerClockHud.setAlignmentX(Component.CENTER_ALIGNMENT);
+        clockBox.add(roundTitleHud);
+        clockBox.add(Box.createVerticalStrut(2));
+        clockBox.add(timerClockHud);
+        JPanel clockWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        clockWrap.setOpaque(false);
+        clockWrap.add(clockBox);
+        hudBar.add(clockWrap, BorderLayout.CENTER);
+
+        // Right: P2 text + portrait
+        JPanel p2Box = new JPanel(new BorderLayout(10, 0));
+        p2Box.setOpaque(false);
+        JPanel p2Text = new JPanel();
+        p2Text.setLayout(new BoxLayout(p2Text, BoxLayout.Y_AXIS));
+        p2Text.setOpaque(false);
+        p2TitleHud.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        p2SubHud.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        p2Text.add(p2TitleHud);
+        p2Text.add(Box.createVerticalStrut(4));
+        p2Text.add(p2SubHud);
+        p2Box.add(p2Text, BorderLayout.CENTER);
+        p2Box.add(new JLabel(PixelSprites.createPlayerIcon(1, 2)), BorderLayout.EAST);
+        hudBar.add(p2Box, BorderLayout.EAST);
+
+        // Second bar: Retro Network Telemetry Strip
+        PixelPanel netBar = new PixelPanel(Theme.BG_CARD);
+        netBar.setLayout(new BorderLayout(10, 0));
+        netBar.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));
+
+        JPanel netLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        netLeft.setOpaque(false);
+        JPanel netLed = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                PixelSprites.drawPixelLed(g2, 1, 2, netLedColor);
+                g2.dispose();
+            }
+        };
+        netLed.setOpaque(false);
+        netLed.setPreferredSize(new Dimension(13, 14));
+        netLeft.add(netLed);
+        netLeft.add(netStatsLabel);
+        netBar.add(netLeft, BorderLayout.WEST);
 
         JPanel switchBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         switchBox.setOpaque(false);
-        switchBox.add(Theme.createLabel("Протокол игры:", Theme.FONT_BODY, Theme.TEXT_MUTED));
+        switchBox.add(Theme.createLabel("ПРОТОКОЛ:", Theme.FONT_MONO, Theme.TEXT_MUTED));
         transportSwitcher.addActionListener(e -> {
             if (suppressTransportEvent) return;
             TransportMode mode = transportSwitcher.getSelectedIndex() == 1
@@ -101,59 +163,73 @@ public class GamePanel extends JPanel {
         netBar.add(switchBox, BorderLayout.EAST);
 
         northContainer.add(hudBar);
-        northContainer.add(Box.createVerticalStrut(4));
+        northContainer.add(Box.createVerticalStrut(5));
         northContainer.add(netBar);
         add(northContainer, BorderLayout.NORTH);
 
-        // Center: Arena Canvas
+        // 2. CENTER: Pixel Arena Canvas
         add(canvas, BorderLayout.CENTER);
 
-        // Right Sidebar: Room info, Controls, Spectators, Room Chat
+        // 3. EAST: Pixel Room Info + Room Chat Sidebar
         JPanel sidebar = new JPanel(new BorderLayout(8, 8));
-        sidebar.setPreferredSize(new Dimension(295, 500));
-        sidebar.setBackground(Theme.BG_DARK);
+        sidebar.setPreferredSize(new Dimension(312, 500));
+        sidebar.setOpaque(false);
 
-        JPanel infoCard = new JPanel();
+        PixelPanel infoCard = new PixelPanel(Theme.BG_PANEL);
         infoCard.setLayout(new BoxLayout(infoCard, BoxLayout.Y_AXIS));
-        infoCard.setBackground(Theme.BG_PANEL);
-        infoCard.setBorder(Theme.cardBorder("Комната и управление"));
+        infoCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
+        roomInfoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        modeInfoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        spectatorsLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         infoCard.add(roomInfoLabel);
-        infoCard.add(Box.createVerticalStrut(4));
+        infoCard.add(Box.createVerticalStrut(6));
+        infoCard.add(modeInfoLabel);
+        infoCard.add(Box.createVerticalStrut(3));
         infoCard.add(spectatorsLabel);
         infoCard.add(Box.createVerticalStrut(8));
-        infoCard.add(Theme.createLabel("Управление: WASD / Стрелки, Пробел — бомба",
-                Theme.FONT_BODY, Theme.TEXT_MUTED));
-        infoCard.add(Box.createVerticalStrut(10));
+        JLabel ctrl1 = Theme.createLabel("WASD / Стрелки — ход", Theme.FONT_MONO, Theme.TEXT_MUTED);
+        JLabel ctrl2 = Theme.createLabel("Пробел — поставить бомбу", Theme.FONT_MONO, Theme.TEXT_MUTED);
+        ctrl1.setAlignmentX(Component.LEFT_ALIGNMENT);
+        ctrl2.setAlignmentX(Component.LEFT_ALIGNMENT);
+        infoCard.add(ctrl1);
+        infoCard.add(ctrl2);
+        infoCard.add(Box.createVerticalStrut(12));
 
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel btnRow = new JPanel(new GridLayout(1, 2, 8, 0));
         btnRow.setOpaque(false);
+        btnRow.setMaximumSize(new Dimension(285, 38));
+        btnRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        readyBtn.setFont(Theme.FONT_BTN_SM);
         readyBtn.addActionListener(e -> {
             localReady = !localReady;
             actions.onToggleReady(localReady);
             canvas.requestFocusInWindow();
         });
-        JButton leaveBtn = Theme.createButton("В лобби", Theme.ACCENT_RED);
+        PixelButton leaveBtn = Theme.createRedButton("В ЛОББИ");
+        leaveBtn.setFont(Theme.FONT_BTN_SM);
         leaveBtn.addActionListener(e -> actions.onLeaveRoom());
         btnRow.add(readyBtn);
         btnRow.add(leaveBtn);
-        btnRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         infoCard.add(btnRow);
         sidebar.add(infoCard, BorderLayout.NORTH);
 
-        JPanel chatCard = new JPanel(new BorderLayout(6, 6));
-        chatCard.setBackground(Theme.BG_PANEL);
-        chatCard.setBorder(Theme.cardBorder("Чат комнаты"));
-        roomChatArea.setEditable(false);
-        roomChatArea.setLineWrap(true);
-        roomChatArea.setWrapStyleWord(true);
-        roomChatArea.setBackground(Theme.BG_DARK);
-        roomChatArea.setForeground(Theme.TEXT_PRIMARY);
-        roomChatArea.setFont(Theme.FONT_BODY);
-        chatCard.add(new JScrollPane(roomChatArea), BorderLayout.CENTER);
+        PixelPanel chatCard = new PixelPanel(Theme.BG_PANEL);
+        chatCard.setLayout(new BorderLayout(6, 8));
+        chatCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
+        chatCard.add(Theme.createLabel("ЧАТ КОМНАТЫ", Theme.pixelFont(9.5f), Theme.ACCENT_CYAN),
+                BorderLayout.NORTH);
+
+        roomChatPane.setEditable(false);
+        roomChatPane.setBackground(Theme.BG_INPUT);
+        roomChatPane.setForeground(Theme.TEXT_PRIMARY);
+        roomChatPane.setFont(Theme.FONT_BODY);
+        roomChatPane.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        chatCard.add(Theme.createPixelScroll(roomChatPane), BorderLayout.CENTER);
 
         JPanel chatInputRow = new JPanel(new BorderLayout(6, 0));
         chatInputRow.setOpaque(false);
-        JButton sendChatBtn = Theme.createButton("Отпр.", Theme.ACCENT_BLUE);
+        PixelButton sendChatBtn = Theme.createBlueButton("OK");
+        sendChatBtn.setPreferredSize(new Dimension(60, 36));
         Runnable sendChat = () -> {
             String txt = roomChatInput.getText().trim();
             if (!txt.isEmpty()) {
@@ -185,12 +261,24 @@ public class GamePanel extends JPanel {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(this.keyEventDispatcher);
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setColor(Theme.BG_DOT);
+        for (int y = 8; y < getHeight(); y += 16) {
+            for (int x = 8; x < getWidth(); x += 16) {
+                g2.fillRect(x, y, 2, 2);
+            }
+        }
+        g2.dispose();
+    }
+
     private boolean handleKeyEvent(KeyEvent e) {
         if (!isShowing()) {
             pressedKeys.clear();
             return false;
         }
-        // Do not hijack typing when the chat box is focused
         if (roomChatInput.isFocusOwner()) {
             pressedKeys.clear();
             return false;
@@ -219,11 +307,16 @@ public class GamePanel extends JPanel {
     }
 
     private void updateNetStatsLabel() {
-        String modeStr = stats.transportMode == TransportMode.HYBRID_UDP
-                ? (stats.udpBound ? "HYBRID TCP+UDP (UDP OK)" : "HYBRID (UDP binding...)")
-                : "TCP-ONLY";
+        String modeStr;
+        if (stats.transportMode == TransportMode.HYBRID_UDP) {
+            modeStr = stats.udpBound ? "HYBRID TCP+UDP (OK)" : "HYBRID (UDP...)";
+            netLedColor = stats.udpBound ? Theme.ACCENT_GREEN_HI : Theme.ACCENT_GOLD;
+        } else {
+            modeStr = "TCP-ONLY";
+            netLedColor = Theme.ACCENT_CYAN;
+        }
         netStatsLabel.setText(String.format(
-                "%s  |  Ping: %d ms  |  TCP: %d↑/%d↓  |  UDP: %d↑/%d↓ (drop: %d)",
+                "%s | PING: %dms | TCP: %d↑/%d↓ | UDP: %d↑/%d↓ (DROP: %d)",
                 modeStr, stats.pingMs.get(),
                 stats.tcpSent.get(), stats.tcpReceived.get(),
                 stats.udpSent.get(), stats.udpReceived.get(),
@@ -235,9 +328,9 @@ public class GamePanel extends JPanel {
         currentRoom = null;
         localReady = false;
         pressedKeys.clear();
-        roomChatArea.setText("");
+        roomChatPane.setText("");
         canvas.setSnapshot(null);
-        canvas.setOverlayBanner("Ожидание игроков...");
+        canvas.setOverlayBanner("ОЖИДАНИЕ ИГРОКОВ...");
         syncTransportDropdown();
     }
 
@@ -249,14 +342,16 @@ public class GamePanel extends JPanel {
 
     public void onRoomState(RoomStateData state) {
         this.currentRoom = state;
-        this.p1Name = state.player1Name().isEmpty() ? "Ожидание..." : state.player1Name();
-        this.p2Name = state.player2Name().isEmpty() ? "Ожидание..." : state.player2Name();
+        this.p1Name = state.player1Name().isEmpty() ? "Ожидание" : state.player1Name();
+        this.p2Name = state.player2Name().isEmpty() ? "Ожидание" : state.player2Name();
 
         boolean isSpec = state.yourRole() == RoomRole.SPECTATOR;
-        canvas.setViewerInfo(isSpec, state.yourSlot());
-
         String modeText = state.mode() == GameMode.PVE ? "PvE vs Bot" : "1v1 PvP";
-        roomInfoLabel.setText(String.format("Комната #%d «%s» (%s)", state.roomId(), state.roomName(), modeText));
+        String badge = state.mode() == GameMode.PVE ? "PVE BOT • 30 HZ" : "1v1 PVP • 30 HZ";
+        canvas.setViewerInfo(isSpec, state.yourSlot(), badge);
+
+        roomInfoLabel.setText(String.format("КОМНАТА #%d «%s»", state.roomId(), state.roomName().toUpperCase()));
+        modeInfoLabel.setText("Режим: " + modeText);
         spectatorsLabel.setText("Зрители (" + state.spectators().size() + "): "
                 + (state.spectators().isEmpty() ? "нет" : String.join(", ", state.spectators())));
 
@@ -266,19 +361,25 @@ public class GamePanel extends JPanel {
             readyBtn.setVisible(state.status() != RoomStatus.PLAYING);
             localReady = (state.yourSlot() == 0 && state.player1Ready())
                     || (state.yourSlot() == 1 && state.player2Ready());
-            readyBtn.setText(localReady ? "Отменить готовность" : "Готов к игре!");
-            readyBtn.setBackground(localReady ? Theme.ACCENT_ORANGE : Theme.ACCENT_GREEN);
+            if (localReady) {
+                readyBtn.setText("ОТМЕНА");
+                readyBtn.setPalette(Theme.ACCENT_ORANGE, Theme.ACCENT_ORANGE_HI, Theme.ACCENT_ORANGE_LO);
+            } else {
+                readyBtn.setText("ГОТОВ!");
+                readyBtn.setPalette(Theme.ACCENT_GREEN, Theme.ACCENT_GREEN_HI, Theme.ACCENT_GREEN_LO);
+            }
         }
 
         if (state.status() == RoomStatus.WAITING) {
-            String p1Stat = state.player1Name().isEmpty() ? "—" : (p1Name + (state.player1Ready() ? " ✓" : " …"));
-            String p2Stat = state.player2Name().isEmpty() ? "—" : (p2Name + (state.player2Ready() ? " ✓" : " …"));
-            p1Hud.setText("P1: " + p1Stat);
-            p2Hud.setText("P2: " + p2Stat);
-            centerHud.setText("Ожидание готовности (до " + state.roundsToWin() + ")");
+            p1TitleHud.setText("P1: " + p1Name.toUpperCase());
+            p1SubHud.setText(state.player1Ready() ? "ГОТОВ К БОЮ" : "ОЖИДАНИЕ...");
+            p2TitleHud.setText("P2: " + p2Name.toUpperCase());
+            p2SubHud.setText(state.player2Ready() ? "ГОТОВ К БОЮ" : "ОЖИДАНИЕ...");
+            roundTitleHud.setText("ДО " + state.roundsToWin() + " ПОБЕД(Ы)");
+            timerClockHud.setText("WAIT");
             canvas.setOverlayBanner(isSpec
-                    ? "Режим наблюдателя — ожидание старта матча..."
-                    : "Нажмите «Готов к игре!» для начала матча");
+                    ? "SPECTATOR MODE — ОЖИДАНИЕ СТАРТА МАТЧА..."
+                    : "НАЖМИТЕ «ГОТОВ!» ДЛЯ НАЧАЛА МАТЧА");
         }
         syncTransportDropdown();
     }
@@ -288,49 +389,73 @@ public class GamePanel extends JPanel {
         this.p2Name = p2;
         pressedKeys.clear();
         canvas.setOverlayBanner("");
-        centerHud.setText("Раунд " + roundNumber + " (до " + roundsToWin + ")");
+        roundTitleHud.setText("РАУНД " + roundNumber + " (ДО " + roundsToWin + ")");
         canvas.requestFocusInWindow();
     }
 
     public void onWorldSnapshot(WorldSnapshot snap) {
         canvas.setSnapshot(snap);
         int secs = Math.max(0, snap.roundTimeLeftMs() / 1000);
-        centerHud.setText(String.format("Раунд %d (до %d)  •  %02d:%02d",
-                snap.roundNumber(), snap.roundsToWin(), secs / 60, secs % 60));
+        roundTitleHud.setText("РАУНД " + snap.roundNumber() + " (ДО " + snap.roundsToWin() + ")");
+        timerClockHud.setText(String.format("%02d:%02d", secs / 60, secs % 60));
+        timerClockHud.setForeground(snap.suddenDeathActive() ? Theme.ACCENT_RED_HI : Theme.ACCENT_GOLD);
 
         if (snap.players().size() >= 2) {
             PlayerState p1 = snap.players().get(0);
             PlayerState p2 = snap.players().get(1);
-            p1Hud.setText(String.format("%s [%d] • %d pts (B:%d R:%d S:%d)",
-                    p1Name, p1.roundsWon(), p1.score(), p1.maxBombs(), p1.blastRadius(), p1.speedLevel()));
-            p2Hud.setText(String.format("%s [%d] • %d pts (B:%d R:%d S:%d)",
-                    p2Name, p2.roundsWon(), p2.score(), p2.maxBombs(), p2.blastRadius(), p2.speedLevel()));
+            p1TitleHud.setText(String.format("P1: %s [%d]", p1Name.toUpperCase(), p1.roundsWon()));
+            p1SubHud.setText(String.format("%d PTS • B:%d R:%d S:%d",
+                    p1.score(), p1.maxBombs(), p1.blastRadius(), p1.speedLevel()));
+            p2TitleHud.setText(String.format("P2: %s [%d]", p2Name.toUpperCase(), p2.roundsWon()));
+            p2SubHud.setText(String.format("%d PTS • B:%d R:%d S:%d",
+                    p2.score(), p2.maxBombs(), p2.blastRadius(), p2.speedLevel()));
         }
     }
 
     public void onRoundEnd(MatchSummary s) {
         String banner = s.winnerSlot() < 0
-                ? "Раунд " + s.roundNumber() + ": Ничья!"
-                : "Раунд " + s.roundNumber() + " выиграл " + s.winnerName() + " (" + s.p1RoundsWon() + ":" + s.p2RoundsWon() + ")";
+                ? "РАУНД " + s.roundNumber() + ": НИЧЬЯ!"
+                : "РАУНД " + s.roundNumber() + " ВЫИГРАЛ " + s.winnerName().toUpperCase()
+                + " (" + s.p1RoundsWon() + ":" + s.p2RoundsWon() + ")";
         canvas.setOverlayBanner(banner);
     }
 
     public void onMatchEnd(MatchSummary s) {
         pressedKeys.clear();
         String banner = s.winnerSlot() < 0
-                ? "Матч завершён вничью!"
-                : "Победитель матча: " + s.winnerName() + " (" + s.p1RoundsWon() + ":" + s.p2RoundsWon() + ")";
+                ? "МАТЧ ЗАВЕРШЁН ВНИЧЬЮ!"
+                : "ПОБЕДИТЕЛЬ: " + s.winnerName().toUpperCase()
+                + " (" + s.p1RoundsWon() + ":" + s.p2RoundsWon() + ")";
         canvas.setOverlayBanner(banner);
     }
 
     public void appendRoomChat(ChatMessage msg) {
         String ts = timeFmt.format(new Date(msg.timestampMs()));
-        String roleTag = switch (msg.senderRole()) {
-            case SPECTATOR -> "[Зритель] ";
-            case SYSTEM -> "[Сервер] ";
-            default -> "";
-        };
-        roomChatArea.append(String.format("[%s] %s%s: %s%n", ts, roleTag, msg.senderName(), msg.text()));
-        roomChatArea.setCaretPosition(roomChatArea.getDocument().getLength());
+        StyledDocument doc = roomChatPane.getStyledDocument();
+        try {
+            appendStyled(doc, "[" + ts + "] ", Theme.TEXT_MUTED);
+            if (msg.senderRole() == RoomRole.SYSTEM) {
+                appendStyled(doc, "[Сервер] " + msg.text() + "\n", Theme.ACCENT_GOLD);
+            } else if (msg.senderRole() == RoomRole.SPECTATOR) {
+                appendStyled(doc, "[Зритель] " + msg.senderName() + ": ", Theme.ACCENT_PURPLE_HI);
+                appendStyled(doc, msg.text() + "\n", Theme.TEXT_PRIMARY);
+            } else {
+                Color nameCol = msg.senderName().equalsIgnoreCase(p1Name)
+                        ? Theme.ACCENT_BLUE_HI
+                        : (msg.senderName().equalsIgnoreCase(p2Name) ? Theme.ACCENT_RED_HI : Theme.ACCENT_CYAN);
+                appendStyled(doc, msg.senderName() + ": ", nameCol);
+                appendStyled(doc, msg.text() + "\n", Theme.TEXT_PRIMARY);
+            }
+            roomChatPane.setCaretPosition(doc.getLength());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void appendStyled(StyledDocument doc, String text, Color color) throws Exception {
+        SimpleAttributeSet attrs = new SimpleAttributeSet();
+        StyleConstants.setForeground(attrs, color);
+        StyleConstants.setFontFamily(attrs, Theme.FONT_BODY.getFamily());
+        StyleConstants.setFontSize(attrs, 12);
+        doc.insertString(doc.getLength(), text, attrs);
     }
 }

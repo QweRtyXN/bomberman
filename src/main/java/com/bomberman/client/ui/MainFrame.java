@@ -12,8 +12,8 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 
 /**
- * Main Swing application window switching between Login, Lobby, and Game Room views.
- * Bridges GameNetworkClient background socket threads safely onto the Swing EDT.
+ * Main retro pixel-art Swing window switching between Login, Lobby, and Game Room screens,
+ * with a non-blocking bottom pixel toast bar for achievements and server alerts.
  */
 public class MainFrame extends JFrame implements NetworkListener {
     private static final String CARD_LOGIN = "LOGIN";
@@ -28,7 +28,9 @@ public class MainFrame extends JFrame implements NetworkListener {
     private final LobbyPanel lobbyPanel;
     private final GamePanel gamePanel;
 
-    private final JLabel toastBanner = Theme.createLabel("", Theme.FONT_BOLD, Color.WHITE);
+    private final PixelPanel toastPanel = new PixelPanel(Theme.ACCENT_PURPLE_LO,
+            Theme.ACCENT_PURPLE_HI, Theme.BEVEL_OUTER, false);
+    private final JLabel toastLabel = Theme.createLabel("", Theme.FONT_BOLD, Theme.ACCENT_GOLD);
     private final Timer toastClearTimer;
 
     private volatile AuthResult currentUser;
@@ -36,12 +38,12 @@ public class MainFrame extends JFrame implements NetworkListener {
     private volatile boolean inRoom = false;
 
     public MainFrame() {
-        super("Bomberman Network (1v1 / PvE) — TCP & UDP Raw Sockets");
+        super("BOMBERMAN NETWORK — PIXEL EDITION (TCP + UDP)");
         this.networkClient = new GameNetworkClient(this);
 
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setSize(1080, 740);
-        setMinimumSize(new Dimension(900, 620));
+        setMinimumSize(new Dimension(920, 640));
         setLocationRelativeTo(null);
 
         this.loginPanel = new LoginPanel(new LoginPanel.LoginActions() {
@@ -128,7 +130,8 @@ public class MainFrame extends JFrame implements NetworkListener {
             @Override
             public void onSwitchTransport(TransportMode mode) {
                 networkClient.setTransportMode(mode);
-                showToast("Режим транспорта переключён: " + mode, Theme.ACCENT_BLUE);
+                showToast("Режим транспорта переключён: " + mode,
+                        Theme.ACCENT_BLUE_LO, Theme.ACCENT_BLUE_HI, Color.WHITE);
             }
         }, networkClient.getStats());
 
@@ -136,19 +139,38 @@ public class MainFrame extends JFrame implements NetworkListener {
         cards.add(lobbyPanel, CARD_LOBBY);
         cards.add(gamePanel, CARD_GAME);
 
-        toastBanner.setOpaque(true);
-        toastBanner.setBackground(Theme.ACCENT_PURPLE);
-        toastBanner.setHorizontalAlignment(SwingConstants.CENTER);
-        toastBanner.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
-        toastBanner.setVisible(false);
+        // Pixel Achievement / Alert Toast Bar (cleanly docked at SOUTH, never covers arena)
+        toastPanel.setLayout(new FlowLayout(FlowLayout.CENTER, 10, 6));
+        toastPanel.setBorder(BorderFactory.createEmptyBorder(2, 12, 2, 12));
+        JPanel starIcon = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setColor(Theme.ACCENT_GOLD);
+                g2.fillRect(1, 5, 10, 4);
+                g2.fillRect(4, 2, 4, 10);
+                g2.dispose();
+            }
+        };
+        starIcon.setOpaque(false);
+        starIcon.setPreferredSize(new Dimension(12, 14));
+        toastPanel.add(starIcon);
+        toastPanel.add(toastLabel);
+        toastPanel.setVisible(false);
 
-        toastClearTimer = new Timer(4500, e -> toastBanner.setVisible(false));
+        toastClearTimer = new Timer(4500, e -> toastPanel.setVisible(false));
         toastClearTimer.setRepeats(false);
+
+        JPanel toastWrap = new JPanel(new BorderLayout());
+        toastWrap.setBackground(Theme.BG_DARK);
+        toastWrap.setBorder(BorderFactory.createEmptyBorder(0, 10, 8, 10));
+        toastWrap.add(toastPanel, BorderLayout.CENTER);
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.BG_DARK);
         root.add(cards, BorderLayout.CENTER);
-        root.add(toastBanner, BorderLayout.SOUTH);
+        root.add(toastWrap, BorderLayout.SOUTH);
         setContentPane(root);
 
         addWindowListener(new WindowAdapter() {
@@ -169,15 +191,16 @@ public class MainFrame extends JFrame implements NetworkListener {
             } catch (Exception ex) {
                 pendingAuthAction = null;
                 SwingUtilities.invokeLater(() ->
-                        loginPanel.setStatus("Не удалось подключиться: " + ex.getMessage(), Theme.ACCENT_RED));
+                        loginPanel.setStatus("Не удалось подключиться: " + ex.getMessage(), Theme.ACCENT_RED_HI));
             }
         }, "client-connect-worker").start();
     }
 
-    private void showToast(String text, Color bg) {
-        toastBanner.setText(text);
-        toastBanner.setBackground(bg);
-        toastBanner.setVisible(true);
+    private void showToast(String text, Color bg, Color hi, Color textColor) {
+        toastPanel.setPixelColors(bg, hi, Theme.BEVEL_OUTER);
+        toastLabel.setForeground(textColor);
+        toastLabel.setText(text);
+        toastPanel.setVisible(true);
         toastClearTimer.restart();
     }
 
@@ -192,9 +215,9 @@ public class MainFrame extends JFrame implements NetworkListener {
         }
         SwingUtilities.invokeLater(() -> {
             String desc = networkClient.getTransportMode() == TransportMode.HYBRID_UDP
-                    ? "TCP + UDP (порт " + serverUdpPort + ")"
-                    : "Только TCP";
-            lobbyPanel.setTransportText("Транспорт: " + desc);
+                    ? "ТРАНСПОРТ: TCP + UDP (ПОРТ " + serverUdpPort + ")"
+                    : "ТРАНСПОРТ: ТОЛЬКО TCP";
+            lobbyPanel.setTransportText(desc);
         });
     }
 
@@ -202,8 +225,9 @@ public class MainFrame extends JFrame implements NetworkListener {
     public void onUdpBound(boolean accepted) {
         SwingUtilities.invokeLater(() -> {
             if (accepted) {
-                lobbyPanel.setTransportText("Транспорт: TCP + UDP (UDP активен)");
-                showToast("UDP-канал привязан к сессии (гибридный режим TCP+UDP активен)", Theme.ACCENT_GREEN.darker());
+                lobbyPanel.setTransportText("ТРАНСПОРТ: TCP + UDP (АКТИВЕН)");
+                showToast("UDP-канал привязан к сессии (гибридный режим TCP+UDP активен)",
+                        Theme.ACCENT_GREEN_LO, Theme.ACCENT_GREEN_HI, Color.WHITE);
             }
         });
     }
@@ -220,20 +244,21 @@ public class MainFrame extends JFrame implements NetworkListener {
 
     @Override
     public void onError(int code, String message) {
-        SwingUtilities.invokeLater(() -> showToast("Ошибка [" + code + "]: " + message, Theme.ACCENT_RED));
+        SwingUtilities.invokeLater(() -> showToast("ОШИБКА [" + code + "]: " + message,
+                Theme.ACCENT_RED_LO, Theme.ACCENT_RED_HI, Color.WHITE));
     }
 
     @Override
     public void onAuthResult(AuthResult result) {
         SwingUtilities.invokeLater(() -> {
             if (!result.success()) {
-                loginPanel.setStatus(result.message(), Theme.ACCENT_RED);
+                loginPanel.setStatus(result.message(), Theme.ACCENT_RED_HI);
                 return;
             }
             currentUser = result;
             String desc = networkClient.getTransportMode() == TransportMode.HYBRID_UDP
-                    ? (networkClient.getStats().udpBound ? "Транспорт: TCP + UDP (активен)" : "Транспорт: TCP + UDP")
-                    : "Транспорт: Только TCP";
+                    ? (networkClient.getStats().udpBound ? "ТРАНСПОРТ: TCP + UDP (АКТИВЕН)" : "ТРАНСПОРТ: TCP + UDP")
+                    : "ТРАНСПОРТ: ТОЛЬКО TCP";
             lobbyPanel.setUserInfo(result, desc);
             cardLayout.show(cards, CARD_LOBBY);
             networkClient.requestRoomList();
@@ -276,7 +301,8 @@ public class MainFrame extends JFrame implements NetworkListener {
     public void onMatchEnd(MatchSummary summary) {
         SwingUtilities.invokeLater(() -> {
             gamePanel.onMatchEnd(summary);
-            showToast("Матч завершён: " + summary.reason(), Theme.ACCENT_ORANGE.darker());
+            showToast("МАТЧ ЗАВЕРШЁН: " + summary.reason(),
+                    Theme.ACCENT_ORANGE_LO, Theme.ACCENT_ORANGE_HI, Theme.ACCENT_GOLD);
         });
     }
 
@@ -304,8 +330,8 @@ public class MainFrame extends JFrame implements NetworkListener {
     @Override
     public void onAchievementUnlocked(AchievementInfo achievement) {
         SwingUtilities.invokeLater(() -> showToast(
-                "★ ДОСТИЖЕНИЕ ОТКРЫТО: «" + achievement.title() + "» — " + achievement.description(),
-                Theme.ACCENT_PURPLE
+                "ДОСТИЖЕНИЕ ОТКРЫТО: «" + achievement.title().toUpperCase() + "» — " + achievement.description(),
+                Theme.ACCENT_PURPLE_LO, Theme.ACCENT_PURPLE_HI, Theme.ACCENT_GOLD
         ));
     }
 }

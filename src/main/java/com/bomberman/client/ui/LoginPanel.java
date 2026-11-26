@@ -10,7 +10,7 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Initial connection, LAN UDP Broadcast discovery, transport selection (TCP+UDP vs TCP-only),
+ * Retro pixel-art connection, LAN UDP Broadcast discovery, protocol selector,
  * and Login / Registration screen.
  */
 public class LoginPanel extends JPanel {
@@ -19,11 +19,11 @@ public class LoginPanel extends JPanel {
         void onConnectAndRegister(String host, int tcpPort, TransportMode mode, String user, String pass, String email);
     }
 
-    private final JTextField hostField = Theme.createTextField(Constants.DEFAULT_HOST, 14);
+    private final JTextField hostField = Theme.createTextField(Constants.DEFAULT_HOST, 13);
     private final JTextField portField = Theme.createTextField(String.valueOf(Constants.DEFAULT_TCP_PORT), 6);
     private final JComboBox<String> transportBox = new JComboBox<>(new String[]{
-            "TCP + UDP (гибридный, рекомендуется)",
-            "Только TCP (резервный режим)"
+            "TCP + UDP (гибрид)",
+            "Только TCP (резерв)"
     });
 
     private final JTextField loginUser = Theme.createTextField("", 18);
@@ -33,139 +33,282 @@ public class LoginPanel extends JPanel {
     private final JPasswordField regPass = Theme.createPasswordField(18);
     private final JTextField regEmail = Theme.createTextField("", 18);
 
-    private final JLabel statusLabel = Theme.createLabel("Укажите сервер и выполните вход или регистрацию.",
-            Theme.FONT_BODY, Theme.TEXT_MUTED);
+    private final CardLayout authCards = new CardLayout();
+    private final JPanel authCardContainer = new JPanel(authCards);
+    private final PixelButton tabLoginBtn = Theme.createBlueButton("ВХОД");
+    private final PixelButton tabRegBtn = Theme.createNeutralButton("РЕГИСТРАЦИЯ");
+
+    private final JLabel statusLabel = Theme.createLabel(
+            "Укажите сервер и выполните вход или регистрацию", Theme.FONT_MONO, Theme.TEXT_MUTED);
+    private volatile Color ledColor = Theme.ACCENT_CYAN;
 
     public LoginPanel(LoginActions actions) {
         setLayout(new GridBagLayout());
         setBackground(Theme.BG_DARK);
+        Theme.styleComboBox(transportBox);
 
-        JPanel container = new JPanel();
-        container.setLayout(new BoxLayout(container, BoxLayout.Y_AXIS));
-        container.setBackground(Theme.BG_PANEL);
-        container.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER, 1),
-                BorderFactory.createEmptyBorder(20, 26, 20, 26)
-        ));
+        PixelPanel card = new PixelPanel(Theme.BG_PANEL);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(BorderFactory.createEmptyBorder(20, 26, 18, 26));
+        card.setPreferredSize(new Dimension(650, 565));
 
-        JLabel title = Theme.createLabel("BOMBERMAN NETWORK (1v1 / PvE)", Theme.FONT_TITLE, Theme.ACCENT_ORANGE);
+        // 1. Arcade Title Banner with P1 & P2 pixel sprites
+        JPanel titleRow = new JPanel(new BorderLayout(16, 0));
+        titleRow.setOpaque(false);
+        titleRow.setMaximumSize(new Dimension(600, 66));
+
+        JLabel p1Icon = new JLabel(PixelSprites.createPlayerIcon(0, 3));
+        JLabel p2Icon = new JLabel(PixelSprites.createPlayerIcon(1, 3));
+
+        JPanel titleCenter = new JPanel();
+        titleCenter.setLayout(new BoxLayout(titleCenter, BoxLayout.Y_AXIS));
+        titleCenter.setOpaque(false);
+
+        JLabel title = new JLabel("BOMBERMAN") {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                int tx = (getWidth() - fm.stringWidth(getText())) / 2;
+                int ty = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+                g2.setColor(Theme.BEVEL_OUTER);
+                g2.drawString(getText(), tx + 3, ty + 3);
+                g2.setColor(Theme.ACCENT_ORANGE);
+                g2.drawString(getText(), tx + 2, ty + 2);
+                g2.setColor(Theme.ACCENT_GOLD);
+                g2.drawString(getText(), tx, ty);
+                g2.dispose();
+            }
+        };
+        title.setFont(Theme.pixelFont(26f));
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel sub = Theme.createLabel("Raw Sockets • TCP + UDP • Windows & macOS", Theme.FONT_BODY, Theme.TEXT_MUTED);
-        sub.setAlignmentX(Component.CENTER_ALIGNMENT);
-        container.add(title);
-        container.add(Box.createVerticalStrut(4));
-        container.add(sub);
-        container.add(Box.createVerticalStrut(16));
+        title.setPreferredSize(new Dimension(360, 38));
 
-        // Server connection block
-        JPanel netPanel = new JPanel(new GridBagLayout());
-        netPanel.setBackground(Theme.BG_CARD);
-        netPanel.setBorder(Theme.cardBorder("Подключение к серверу"));
+        JLabel sub = Theme.createLabel("PIXEL NETWORK 1v1 • TCP + UDP", Theme.pixelFont(8.5f), Theme.ACCENT_CYAN);
+        sub.setAlignmentX(Component.CENTER_ALIGNMENT);
+        titleCenter.add(title);
+        titleCenter.add(Box.createVerticalStrut(4));
+        titleCenter.add(sub);
+
+        titleRow.add(p1Icon, BorderLayout.WEST);
+        titleRow.add(titleCenter, BorderLayout.CENTER);
+        titleRow.add(p2Icon, BorderLayout.EAST);
+        card.add(titleRow);
+        card.add(Box.createVerticalStrut(14));
+
+        // 2. Server Connection Pixel Card
+        PixelPanel netPanel = new PixelPanel(Theme.BG_CARD);
+        netPanel.setLayout(new GridBagLayout());
+        netPanel.setBorder(BorderFactory.createEmptyBorder(10, 14, 12, 14));
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(4, 6, 4, 6);
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        g.gridx = 0; g.gridy = 0;
-        netPanel.add(Theme.createLabel("IP / Хост:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        g.gridx = 0; g.gridy = 0; g.gridwidth = 4;
+        netPanel.add(Theme.createLabel("ПОДКЛЮЧЕНИЕ К СЕРВЕРУ", Theme.pixelFont(9.5f), Theme.ACCENT_GOLD), g);
+
+        g.gridwidth = 1; g.gridy = 1;
+        g.gridx = 0; g.weightx = 0;
+        netPanel.add(Theme.createLabel("IP / ХОСТ:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
         g.gridx = 1; g.weightx = 1.0;
         netPanel.add(hostField, g);
         g.gridx = 2; g.weightx = 0;
-        netPanel.add(Theme.createLabel("TCP порт:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
-        g.gridx = 3;
+        netPanel.add(Theme.createLabel("ПОРТ:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        g.gridx = 3; g.weightx = 0.35;
         netPanel.add(portField, g);
 
-        g.gridx = 0; g.gridy = 1;
-        netPanel.add(Theme.createLabel("Протокол:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
-        g.gridx = 1; g.gridwidth = 2;
+        g.gridy = 2;
+        g.gridx = 0; g.weightx = 0;
+        netPanel.add(Theme.createLabel("ПРОТОКОЛ:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        g.gridx = 1; g.gridwidth = 2; g.weightx = 1.0;
         netPanel.add(transportBox, g);
 
-        JButton discoverBtn = Theme.createButton("Найти в LAN (UDP)", Theme.ACCENT_PURPLE);
+        PixelButton discoverBtn = Theme.createPurpleButton("LAN (UDP)");
+        discoverBtn.setFont(Theme.FONT_BTN_SM);
         discoverBtn.addActionListener(e -> runLanDiscovery());
-        g.gridx = 3; g.gridwidth = 1;
+        g.gridx = 3; g.gridwidth = 1; g.weightx = 0;
         netPanel.add(discoverBtn, g);
 
-        container.add(netPanel);
-        container.add(Box.createVerticalStrut(14));
+        card.add(netPanel);
+        card.add(Box.createVerticalStrut(12));
 
-        // Login / Register tabs
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.setFont(Theme.FONT_BOLD);
-        tabs.addTab("Вход", buildLoginTab(actions));
-        tabs.addTab("Регистрация", buildRegisterTab(actions));
-        container.add(tabs);
+        // 3. Pixel Tab Bar (ВХОД | РЕГИСТРАЦИЯ)
+        JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        tabRow.setOpaque(false);
+        tabRow.setMaximumSize(new Dimension(600, 38));
+        tabLoginBtn.setPreferredSize(new Dimension(150, 34));
+        tabRegBtn.setPreferredSize(new Dimension(190, 34));
+        tabLoginBtn.addActionListener(e -> selectTab(true));
+        tabRegBtn.addActionListener(e -> selectTab(false));
+        tabRow.add(tabLoginBtn);
+        tabRow.add(tabRegBtn);
+        card.add(tabRow);
+        card.add(Box.createVerticalStrut(6));
 
-        container.add(Box.createVerticalStrut(12));
-        statusLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        container.add(statusLabel);
+        // 4. Auth Card Body
+        authCardContainer.setOpaque(false);
+        authCardContainer.add(buildLoginTab(actions), "LOGIN");
+        authCardContainer.add(buildRegisterTab(actions), "REG");
+        card.add(authCardContainer);
+        card.add(Box.createVerticalStrut(10));
 
-        add(container);
+        // 5. Status Line with Pixel LED
+        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+            }
+        };
+        statusRow.setOpaque(false);
+        JPanel ledBox = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                PixelSprites.drawPixelLed(g2, 2, 3, ledColor);
+                g2.dispose();
+            }
+        };
+        ledBox.setOpaque(false);
+        ledBox.setPreferredSize(new Dimension(14, 16));
+        statusRow.add(ledBox);
+        statusRow.add(statusLabel);
+        card.add(statusRow);
+
+        add(card);
+        selectTab(true);
+    }
+
+    private void selectTab(boolean isLogin) {
+        authCards.show(authCardContainer, isLogin ? "LOGIN" : "REG");
+        if (isLogin) {
+            tabLoginBtn.setPalette(Theme.ACCENT_BLUE, Theme.ACCENT_BLUE_HI, Theme.ACCENT_BLUE_LO);
+            tabLoginBtn.setForeground(Color.WHITE);
+            tabRegBtn.setPalette(Theme.BG_CARD, Theme.BEVEL_HI, Theme.BEVEL_LO);
+            tabRegBtn.setForeground(Theme.TEXT_MUTED);
+        } else {
+            tabRegBtn.setPalette(Theme.ACCENT_BLUE, Theme.ACCENT_BLUE_HI, Theme.ACCENT_BLUE_LO);
+            tabRegBtn.setForeground(Color.WHITE);
+            tabLoginBtn.setPalette(Theme.BG_CARD, Theme.BEVEL_HI, Theme.BEVEL_LO);
+            tabLoginBtn.setForeground(Theme.TEXT_MUTED);
+        }
     }
 
     private JPanel buildLoginTab(LoginActions actions) {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBackground(Theme.BG_CARD);
-        p.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        PixelPanel p = new PixelPanel(Theme.BG_CARD);
+        p.setLayout(new GridBagLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(14, 18, 16, 18));
         GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(6, 6, 6, 6);
+        g.insets = new Insets(7, 6, 7, 6);
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        g.gridx = 0; g.gridy = 0;
-        p.add(Theme.createLabel("Логин:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        g.gridx = 0; g.gridy = 0; g.weightx = 0;
+        p.add(Theme.createLabel("ЛОГИН:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
         g.gridx = 1; g.weightx = 1.0;
         p.add(loginUser, g);
 
         g.gridx = 0; g.gridy = 1; g.weightx = 0;
-        p.add(Theme.createLabel("Пароль:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        p.add(Theme.createLabel("ПАРОЛЬ:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
         g.gridx = 1; g.weightx = 1.0;
         p.add(loginPass, g);
 
-        JButton loginBtn = Theme.createButton("Войти на сервер", Theme.ACCENT_BLUE);
-        loginBtn.addActionListener(e -> {
+        PixelButton loginBtn = Theme.createGreenButton("ВОЙТИ НА СЕРВЕР");
+        loginBtn.setFont(Theme.pixelFont(11f));
+        loginBtn.setPreferredSize(new Dimension(260, 44));
+        Runnable doLogin = () -> {
             int port = parsePort();
             if (port < 0) return;
-            setStatus("Подключение...", Theme.ACCENT_GOLD);
+            setStatus("Подключение к серверу...", Theme.ACCENT_GOLD);
             actions.onConnectAndLogin(hostField.getText().trim(), port, selectedMode(),
                     loginUser.getText().trim(), new String(loginPass.getPassword()));
-        });
+        };
+        loginBtn.addActionListener(e -> doLogin.run());
+        loginPass.addActionListener(e -> doLogin.run());
+
         g.gridx = 0; g.gridy = 2; g.gridwidth = 2;
+        g.insets = new Insets(14, 6, 4, 6);
         p.add(loginBtn, g);
         return p;
     }
 
     private JPanel buildRegisterTab(LoginActions actions) {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBackground(Theme.BG_CARD);
-        p.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        PixelPanel p = new PixelPanel(Theme.BG_CARD);
+        p.setLayout(new GridBagLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(10, 18, 12, 18));
         GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(6, 6, 6, 6);
+        g.insets = new Insets(5, 6, 5, 6);
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        g.gridx = 0; g.gridy = 0;
-        p.add(Theme.createLabel("Логин (3–20):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        g.gridx = 0; g.gridy = 0; g.weightx = 0;
+        p.add(Theme.createLabel("ЛОГИН (3–20):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
         g.gridx = 1; g.weightx = 1.0;
         p.add(regUser, g);
 
         g.gridx = 0; g.gridy = 1; g.weightx = 0;
-        p.add(Theme.createLabel("Пароль (4+):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        p.add(Theme.createLabel("ПАРОЛЬ (4+):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
         g.gridx = 1; g.weightx = 1.0;
         p.add(regPass, g);
 
         g.gridx = 0; g.gridy = 2; g.weightx = 0;
-        p.add(Theme.createLabel("Email (AES-256):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
+        p.add(Theme.createLabel("EMAIL (AES):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY), g);
         g.gridx = 1; g.weightx = 1.0;
         p.add(regEmail, g);
 
-        JButton regBtn = Theme.createButton("Зарегистрироваться", Theme.ACCENT_GREEN);
-        regBtn.addActionListener(e -> {
+        PixelButton regBtn = Theme.createGreenButton("ЗАРЕГИСТРИРОВАТЬСЯ");
+        regBtn.setFont(Theme.pixelFont(10.5f));
+        regBtn.setPreferredSize(new Dimension(260, 42));
+        Runnable doReg = () -> {
             int port = parsePort();
             if (port < 0) return;
-            setStatus("Регистрация...", Theme.ACCENT_GOLD);
+            setStatus("Регистрация аккаунта...", Theme.ACCENT_GOLD);
             actions.onConnectAndRegister(hostField.getText().trim(), port, selectedMode(),
                     regUser.getText().trim(), new String(regPass.getPassword()), regEmail.getText().trim());
-        });
+        };
+        regBtn.addActionListener(e -> doReg.run());
+        regEmail.addActionListener(e -> doReg.run());
+
         g.gridx = 0; g.gridy = 3; g.gridwidth = 2;
+        g.insets = new Insets(10, 6, 2, 6);
         p.add(regBtn, g);
         return p;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        int w = getWidth();
+        int h = getHeight();
+
+        // Retro checkerboard dungeon backdrop
+        int sq = 32;
+        Color c1 = new Color(0x131726);
+        Color c2 = new Color(0x101420);
+        for (int y = 0; y < h; y += sq) {
+            for (int x = 0; x < w; x += sq) {
+                g2.setColor((((x / sq) + (y / sq)) % 2 == 0) ? c1 : c2);
+                g2.fillRect(x, y, sq, sq);
+            }
+        }
+
+        // Crisp centered steel-tile pixel border frame (integer 32px tiles)
+        int bt = 32;
+        int cols = Math.max(4, w / bt);
+        int rows = Math.max(4, h / bt);
+        int bx0 = (w - cols * bt) / 2;
+        int by0 = (h - rows * bt) / 2;
+        for (int gx = 0; gx < cols; gx++) {
+            PixelSprites.drawSolid(g2, bx0 + gx * bt, by0, 2);
+            PixelSprites.drawSolid(g2, bx0 + gx * bt, by0 + (rows - 1) * bt, 2);
+        }
+        for (int gy = 1; gy < rows - 1; gy++) {
+            PixelSprites.drawSolid(g2, bx0, by0 + gy * bt, 2);
+            PixelSprites.drawSolid(g2, bx0 + (cols - 1) * bt, by0 + gy * bt, 2);
+        }
+        g2.dispose();
     }
 
     private void runLanDiscovery() {
@@ -181,7 +324,7 @@ public class LoginPanel extends JPanel {
                 try {
                     List<DiscoveredServer> found = get();
                     if (found.isEmpty()) {
-                        setStatus("Серверы в локальной сети не найдены. Укажите IP вручную.", Theme.ACCENT_ORANGE);
+                        setStatus("Серверы в локальной сети не найдены. Введите IP вручную.", Theme.ACCENT_ORANGE);
                         return;
                     }
                     DiscoveredServer first = found.get(0);
@@ -199,9 +342,9 @@ public class LoginPanel extends JPanel {
                     hostField.setText(first.host());
                     portField.setText(String.valueOf(first.tcpPort()));
                     setStatus("Найден сервер: " + first.serverName() + " (" + first.host()
-                            + ":" + first.tcpPort() + ", UDP:" + first.udpPort() + ")", Theme.ACCENT_GREEN);
+                            + ":" + first.tcpPort() + ", UDP:" + first.udpPort() + ")", Theme.ACCENT_GREEN_HI);
                 } catch (Exception ex) {
-                    setStatus("Ошибка поиска: " + ex.getMessage(), Theme.ACCENT_RED);
+                    setStatus("Ошибка поиска: " + ex.getMessage(), Theme.ACCENT_RED_HI);
                 }
             }
         }.execute();
@@ -213,7 +356,7 @@ public class LoginPanel extends JPanel {
             if (p < 1 || p > 65535) throw new NumberFormatException();
             return p;
         } catch (NumberFormatException ex) {
-            setStatus("Некорректный TCP порт.", Theme.ACCENT_RED);
+            setStatus("Некорректный TCP порт.", Theme.ACCENT_RED_HI);
             return -1;
         }
     }
@@ -225,5 +368,7 @@ public class LoginPanel extends JPanel {
     public void setStatus(String text, Color color) {
         statusLabel.setText(text);
         statusLabel.setForeground(color);
+        ledColor = color;
+        repaint();
     }
 }

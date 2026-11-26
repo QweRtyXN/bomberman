@@ -24,6 +24,11 @@ download_if_missing "slf4j-nop-2.0.16.jar" \
 
 CP="lib/sqlite-jdbc-3.49.1.0.jar:lib/slf4j-api-2.0.16.jar:lib/slf4j-nop-2.0.16.jar"
 
+echo "Copying resources (fonts)..."
+if [ -d "src/main/resources" ]; then
+  cp -R src/main/resources/. build/classes/
+fi
+
 echo "Compiling main sources (--release 17)..."
 find src/main/java -name "*.java" > build/main_sources.txt
 javac --release 17 -encoding UTF-8 -cp "$CP" -d build/classes @build/main_sources.txt

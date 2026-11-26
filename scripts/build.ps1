@@ -19,6 +19,11 @@ foreach ($j in $jars) {
 
 $cp = (Get-ChildItem "lib\*.jar" | ForEach-Object { $_.FullName }) -join ";"
 
+Write-Host "Copying resources (fonts)..."
+if (Test-Path "src\main\resources") {
+    Copy-Item -Path "src\main\resources\*" -Destination "build\classes" -Recurse -Force
+}
+
 Write-Host "Compiling main sources (--release 17)..."
 $mainFiles = Get-ChildItem -Path "src\main\java" -Filter "*.java" -Recurse | ForEach-Object { $_.FullName }
 & javac --release 17 -encoding UTF-8 -cp $cp -d "build/classes" $mainFiles

@@ -3,28 +3,29 @@ package com.bomberman.client.ui;
 import com.bomberman.shared.model.ScoreEntry;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.List;
 
 /**
- * Modal leaderboard window displaying persistent Top-Scores from the server's SQLite DB.
+ * Pixel-art modal leaderboard displaying persistent Top-Scores from SQLite.
  */
 public class TopScoresDialog extends JDialog {
     public TopScoresDialog(Frame owner, List<ScoreEntry> scores) {
-        super(owner, "Таблица лидеров — Top-Scores", true);
-        setSize(640, 420);
+        super(owner, "ТАБЛИЦА ЛИДЕРОВ — TOP-SCORES", true);
+        setSize(680, 440);
         setLocationRelativeTo(owner);
 
-        JPanel root = new JPanel(new BorderLayout(10, 10));
-        root.setBackground(Theme.BG_DARK);
-        root.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        PixelPanel root = new PixelPanel(Theme.BG_PANEL);
+        root.setLayout(new BorderLayout(10, 12));
+        root.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 
-        JLabel title = Theme.createLabel("Топ игроков Bomberman", Theme.FONT_TITLE, Theme.ACCENT_GOLD);
+        JLabel title = Theme.createLabel("ТОП ИГРОКОВ BOMBERMAN", Theme.pixelFont(13f), Theme.ACCENT_GOLD);
         root.add(title, BorderLayout.NORTH);
 
         DefaultTableModel model = new DefaultTableModel(
-                new Object[]{"#", "Игрок", "Всего очков", "Лучший матч", "Победы", "Пораж.", "Ничьи", "Блоки"}, 0) {
+                new Object[]{"#", "ИГРОК", "ОЧКИ", "РЕКОРД", "ПОБ.", "ПОР.", "НИЧ.", "БЛОКИ"}, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
                 return false;
@@ -34,31 +35,48 @@ public class TopScoresDialog extends JDialog {
         int rank = 1;
         for (ScoreEntry e : scores) {
             model.addRow(new Object[]{
-                    rank++, e.username(), e.totalScore(), e.bestMatchScore(),
+                    "#" + rank++, e.username(), e.totalScore(), e.bestMatchScore(),
                     e.wins(), e.losses(), e.draws(), e.blocksDestroyed()
             });
         }
 
         JTable table = new JTable(model);
-        table.setBackground(Theme.BG_CARD);
-        table.setForeground(Theme.TEXT_PRIMARY);
-        table.setRowHeight(25);
-        table.setFont(Theme.FONT_BODY);
-        table.getTableHeader().setBackground(Theme.BG_PANEL);
-        table.getTableHeader().setForeground(Theme.TEXT_PRIMARY);
-        table.getTableHeader().setFont(Theme.FONT_BOLD);
+        Theme.styleTable(table);
+        DefaultTableCellRenderer rankRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object val, boolean sel,
+                                                           boolean focus, int row, int col) {
+                JLabel c = (JLabel) super.getTableCellRendererComponent(t, val, sel, false, row, col);
+                c.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+                if (!sel) {
+                    c.setBackground(row % 2 == 0 ? Theme.BG_INPUT : new Color(0x131829));
+                    if (col == 0) {
+                        c.setForeground(row == 0 ? Theme.ACCENT_GOLD : (row == 1 ? Theme.ACCENT_CYAN : Theme.TEXT_MUTED));
+                    } else if (col == 2) {
+                        c.setForeground(Theme.ACCENT_GREEN_HI);
+                    } else {
+                        c.setForeground(Theme.TEXT_PRIMARY);
+                    }
+                }
+                return c;
+            }
+        };
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(rankRenderer);
+        }
+        root.add(Theme.createPixelScroll(table), BorderLayout.CENTER);
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.getViewport().setBackground(Theme.BG_CARD);
-        root.add(scroll, BorderLayout.CENTER);
-
-        JButton closeBtn = Theme.createButton("Закрыть", Theme.ACCENT_BLUE);
+        PixelButton closeBtn = Theme.createBlueButton("ЗАКРЫТЬ");
         closeBtn.addActionListener(e -> dispose());
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bottom.setOpaque(false);
         bottom.add(closeBtn);
         root.add(bottom, BorderLayout.SOUTH);
 
-        setContentPane(root);
+        JPanel outer = new JPanel(new BorderLayout());
+        outer.setBackground(Theme.BG_DARK);
+        outer.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        outer.add(root, BorderLayout.CENTER);
+        setContentPane(outer);
     }
 }
