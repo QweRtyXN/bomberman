@@ -17,7 +17,7 @@ public class TopScoresDialog extends JDialog {
         setSize(680, 440);
         setLocationRelativeTo(owner);
 
-        PixelPanel root = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel root = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         root.setLayout(new BorderLayout(10, 12));
         root.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 

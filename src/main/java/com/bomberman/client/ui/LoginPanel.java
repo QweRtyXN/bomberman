@@ -35,30 +35,30 @@ public class LoginPanel extends JPanel {
 
     private final CardLayout authCards = new CardLayout();
     private final JPanel authCardContainer = new JPanel(authCards);
-    private final PixelButton tabLoginBtn = Theme.createBlueButton("ВХОД");
+    private final PixelButton tabLoginBtn = Theme.createRedButton("ВХОД");
     private final PixelButton tabRegBtn = Theme.createNeutralButton("РЕГИСТРАЦИЯ");
 
     private final JLabel statusLabel = Theme.createLabel(
             "Укажите сервер и выполните вход или регистрацию", Theme.FONT_MONO, Theme.TEXT_MUTED);
-    private volatile Color ledColor = Theme.ACCENT_CYAN;
+    private volatile Color ledColor = Theme.ACCENT_GREEN_HI;
 
     public LoginPanel(LoginActions actions) {
         setLayout(new GridBagLayout());
         setBackground(Theme.BG_DARK);
         Theme.styleComboBox(transportBox);
 
-        PixelPanel card = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel card = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(BorderFactory.createEmptyBorder(20, 26, 18, 26));
-        card.setPreferredSize(new Dimension(650, 565));
+        card.setPreferredSize(new Dimension(660, 568));
 
-        // 1. Arcade Title Banner with P1 & P2 pixel sprites
-        JPanel titleRow = new JPanel(new BorderLayout(16, 0));
+        // 1. Arcade Title Banner with Radiant & Dire Spoon pixel sprites (keeping BOMBERMAN title!)
+        JPanel titleRow = new JPanel(new BorderLayout(12, 0));
         titleRow.setOpaque(false);
-        titleRow.setMaximumSize(new Dimension(600, 66));
+        titleRow.setMaximumSize(new Dimension(610, 74));
 
-        JLabel p1Icon = new JLabel(PixelSprites.createPlayerIcon(0, 3));
-        JLabel p2Icon = new JLabel(PixelSprites.createPlayerIcon(1, 3));
+        JLabel p1Icon = new JLabel(PixelSprites.createPlayerIcon(0, 3, 3));
+        JLabel p2Icon = new JLabel(PixelSprites.createPlayerIcon(1, 3, 2));
 
         JPanel titleCenter = new JPanel();
         titleCenter.setLayout(new BoxLayout(titleCenter, BoxLayout.Y_AXIS));
@@ -75,7 +75,7 @@ public class LoginPanel extends JPanel {
                 int ty = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
                 g2.setColor(Theme.BEVEL_OUTER);
                 g2.drawString(getText(), tx + 3, ty + 3);
-                g2.setColor(Theme.ACCENT_ORANGE);
+                g2.setColor(Theme.ACCENT_RED);
                 g2.drawString(getText(), tx + 2, ty + 2);
                 g2.setColor(Theme.ACCENT_GOLD);
                 g2.drawString(getText(), tx, ty);
@@ -84,9 +84,9 @@ public class LoginPanel extends JPanel {
         };
         title.setFont(Theme.pixelFont(26f));
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        title.setPreferredSize(new Dimension(360, 38));
+        title.setPreferredSize(new Dimension(360, 42));
 
-        JLabel sub = Theme.createLabel("PIXEL NETWORK 1v1 • TCP + UDP", Theme.pixelFont(8.5f), Theme.ACCENT_CYAN);
+        JLabel sub = Theme.createLabel("PIXEL NETWORK 1v1 • TCP + UDP", Theme.pixelFont(8.5f), Theme.ACCENT_GREEN_HI);
         sub.setAlignmentX(Component.CENTER_ALIGNMENT);
         titleCenter.add(title);
         titleCenter.add(Box.createVerticalStrut(4));
@@ -125,7 +125,7 @@ public class LoginPanel extends JPanel {
         g.gridx = 1; g.gridwidth = 2; g.weightx = 1.0;
         netPanel.add(transportBox, g);
 
-        PixelButton discoverBtn = Theme.createPurpleButton("LAN (UDP)");
+        PixelButton discoverBtn = Theme.createGoldButton("LAN (UDP)");
         discoverBtn.setFont(Theme.FONT_BTN_SM);
         discoverBtn.addActionListener(e -> runLanDiscovery());
         g.gridx = 3; g.gridwidth = 1; g.weightx = 0;
@@ -184,12 +184,12 @@ public class LoginPanel extends JPanel {
     private void selectTab(boolean isLogin) {
         authCards.show(authCardContainer, isLogin ? "LOGIN" : "REG");
         if (isLogin) {
-            tabLoginBtn.setPalette(Theme.ACCENT_BLUE, Theme.ACCENT_BLUE_HI, Theme.ACCENT_BLUE_LO);
+            tabLoginBtn.setPalette(Theme.ACCENT_RED, Theme.ACCENT_RED_HI, Theme.ACCENT_RED_LO);
             tabLoginBtn.setForeground(Color.WHITE);
             tabRegBtn.setPalette(Theme.BG_CARD, Theme.BEVEL_HI, Theme.BEVEL_LO);
             tabRegBtn.setForeground(Theme.TEXT_MUTED);
         } else {
-            tabRegBtn.setPalette(Theme.ACCENT_BLUE, Theme.ACCENT_BLUE_HI, Theme.ACCENT_BLUE_LO);
+            tabRegBtn.setPalette(Theme.ACCENT_RED, Theme.ACCENT_RED_HI, Theme.ACCENT_RED_LO);
             tabRegBtn.setForeground(Color.WHITE);
             tabLoginBtn.setPalette(Theme.BG_CARD, Theme.BEVEL_HI, Theme.BEVEL_LO);
             tabLoginBtn.setForeground(Theme.TEXT_MUTED);
@@ -283,19 +283,15 @@ public class LoginPanel extends JPanel {
         int w = getWidth();
         int h = getHeight();
 
-        // Retro checkerboard dungeon backdrop
-        int sq = 32;
-        Color c1 = new Color(0x131726);
-        Color c2 = new Color(0x101420);
-        for (int y = 0; y < h; y += sq) {
-            for (int x = 0; x < w; x += sq) {
-                g2.setColor((((x / sq) + (y / sq)) % 2 == 0) ? c1 : c2);
-                g2.fillRect(x, y, sq, sq);
+        // Dark mossy temple flagstones backdrop
+        int bt = 48; // 24x24 * 2
+        for (int y = 0; y < h; y += bt) {
+            for (int x = 0; x < w; x += bt) {
+                PixelSprites.drawFloor(g2, x, y, 2, x / bt, y / bt, false);
             }
         }
 
-        // Crisp centered steel-tile pixel border frame (integer 32px tiles)
-        int bt = 32;
+        // Crisp centered Skywrath stone pillar perimeter
         int cols = Math.max(4, w / bt);
         int rows = Math.max(4, h / bt);
         int bx0 = (w - cols * bt) / 2;

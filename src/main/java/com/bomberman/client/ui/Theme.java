@@ -8,58 +8,58 @@ import java.awt.*;
 import java.io.InputStream;
 
 /**
- * Retro 16-bit pixel-art visual theme with embedded Cyrillic OFL fonts
- * (Press Start 2P for titles/buttons/HUD + IBM Plex Mono Bold for tables/chat)
- * rendering identically on Windows and macOS under Swing Cross-Platform Look & Feel.
+ * Dota 2 Crownfall inspired Obsidian & Burnished Gold pixel-art theme with
+ * embedded Cyrillic OFL fonts (Press Start 2P + IBM Plex Mono Bold).
  */
 public final class Theme {
     private Theme() {}
 
-    // Deep retro arcade palette
-    public static final Color BG_DARK = new Color(0x10131F);
-    public static final Color BG_DOT = new Color(0x171C2E);
-    public static final Color BG_PANEL = new Color(0x1A1F33);
-    public static final Color BG_CARD = new Color(0x232A45);
-    public static final Color BG_INPUT = new Color(0x0C0F1A);
+    // Obsidian stone & warm parchment text palette
+    public static final Color BG_DARK = new Color(0x0E1015);
+    public static final Color BG_DOT = new Color(0x181C24);
+    public static final Color BG_PANEL = new Color(0x181B22);
+    public static final Color BG_CARD = new Color(0x212530);
+    public static final Color BG_INPUT = new Color(0x0B0D12);
 
-    public static final Color BEVEL_OUTER = new Color(0x06080F);
-    public static final Color BEVEL_HI = new Color(0x536391);
-    public static final Color BEVEL_LO = new Color(0x090B14);
-    public static final Color BEVEL_SUNKEN_HI = new Color(0x060810);
-    public static final Color BEVEL_SUNKEN_LO = new Color(0x3E4C75);
-    public static final Color BORDER = new Color(0x374368);
+    public static final Color BEVEL_OUTER = new Color(0x050608);
+    public static final Color BEVEL_HI = new Color(0x5C6378);
+    public static final Color BEVEL_LO = new Color(0x08090D);
+    public static final Color BEVEL_SUNKEN_HI = new Color(0x050608);
+    public static final Color BEVEL_SUNKEN_LO = new Color(0x3E4457);
+    public static final Color BORDER = new Color(0x3E4457);
 
-    public static final Color TEXT_PRIMARY = new Color(0xF4F7FF);
-    public static final Color TEXT_MUTED = new Color(0x90A0C4);
+    public static final Color TEXT_PRIMARY = new Color(0xF2EFE9);
+    public static final Color TEXT_MUTED = new Color(0x949AAB);
 
-    public static final Color ACCENT_BLUE = new Color(0x2584FF);
-    public static final Color ACCENT_BLUE_HI = new Color(0x60A5FA);
-    public static final Color ACCENT_BLUE_LO = new Color(0x1E3A8A);
+    // Radiant (Teal/Emerald) & Dire (Crimson) & Crownfall Gold accents
+    public static final Color ACCENT_BLUE = new Color(0x1B6CA8);
+    public static final Color ACCENT_BLUE_HI = new Color(0x5CC8FF);
+    public static final Color ACCENT_BLUE_LO = new Color(0x0F3B5C);
 
-    public static final Color ACCENT_ORANGE = new Color(0xFF6B2B);
+    public static final Color ACCENT_ORANGE = new Color(0xFF7324);
     public static final Color ACCENT_ORANGE_HI = new Color(0xFDBA74);
-    public static final Color ACCENT_ORANGE_LO = new Color(0x9A3412);
+    public static final Color ACCENT_ORANGE_LO = new Color(0x8C320E);
 
-    public static final Color ACCENT_GREEN = new Color(0x16A34A);
-    public static final Color ACCENT_GREEN_HI = new Color(0x4ADE80);
-    public static final Color ACCENT_GREEN_LO = new Color(0x14532D);
+    public static final Color ACCENT_GREEN = new Color(0x14593B);
+    public static final Color ACCENT_GREEN_HI = new Color(0x7AECC0);
+    public static final Color ACCENT_GREEN_LO = new Color(0x0A2E1E);
 
-    public static final Color ACCENT_RED = new Color(0xDC2626);
-    public static final Color ACCENT_RED_HI = new Color(0xF87171);
-    public static final Color ACCENT_RED_LO = new Color(0x7F1D1D);
+    public static final Color ACCENT_RED = new Color(0x8C231B);
+    public static final Color ACCENT_RED_HI = new Color(0xFF867C);
+    public static final Color ACCENT_RED_LO = new Color(0x42100C);
 
-    public static final Color ACCENT_PURPLE = new Color(0x9333EA);
+    public static final Color ACCENT_PURPLE = new Color(0x6B21A8);
     public static final Color ACCENT_PURPLE_HI = new Color(0xC084FC);
-    public static final Color ACCENT_PURPLE_LO = new Color(0x581C87);
+    public static final Color ACCENT_PURPLE_LO = new Color(0x3B115E);
 
-    public static final Color ACCENT_GOLD = new Color(0xFFD23F);
-    public static final Color ACCENT_GOLD_BTN = new Color(0xCA8A04);
-    public static final Color ACCENT_GOLD_HI = new Color(0xFDE047);
-    public static final Color ACCENT_GOLD_LO = new Color(0x713F12);
+    public static final Color ACCENT_GOLD = new Color(0xE8B94B);
+    public static final Color ACCENT_GOLD_BTN = new Color(0x7A581B);
+    public static final Color ACCENT_GOLD_HI = new Color(0xFFE08A);
+    public static final Color ACCENT_GOLD_LO = new Color(0x3B2809);
 
-    public static final Color ACCENT_CYAN = new Color(0x22D3EE);
+    public static final Color ACCENT_CYAN = new Color(0x38C98A);
 
-    // Embedded fonts loaded from classpath (/fonts/...)
+    // Embedded Cyrillic fonts from classpath
     private static final Font BASE_PIXEL_FONT = loadEmbeddedFont("/fonts/PressStart2P-Regular.ttf", Font.BOLD);
     private static final Font BASE_MONO_FONT = loadEmbeddedFont("/fonts/IBMPlexMono-Bold.ttf", Font.BOLD);
 
@@ -72,7 +72,7 @@ public final class Theme {
     }
 
     public static final Font FONT_TITLE = pixelFont(22f);
-    public static final Font FONT_SUBTITLE = pixelFont(11f);
+    public static final Font FONT_SUBTITLE = pixelFont(10.5f);
     public static final Font FONT_BTN = pixelFont(9.5f);
     public static final Font FONT_BTN_SM = pixelFont(8.5f);
     public static final Font FONT_BODY = monoFont(13f);
@@ -104,7 +104,7 @@ public final class Theme {
         UIManager.put("OptionPane.buttonFont", FONT_BTN_SM);
         UIManager.put("ComboBox.background", BG_INPUT);
         UIManager.put("ComboBox.foreground", ACCENT_GOLD);
-        UIManager.put("ComboBox.selectionBackground", ACCENT_BLUE);
+        UIManager.put("ComboBox.selectionBackground", ACCENT_GOLD_BTN);
         UIManager.put("ComboBox.selectionForeground", Color.WHITE);
         UIManager.put("ComboBox.buttonBackground", BG_CARD);
         UIManager.put("ComboBox.buttonDarkShadow", BEVEL_OUTER);
@@ -198,9 +198,9 @@ public final class Theme {
     public static void styleTable(JTable table) {
         table.setBackground(BG_INPUT);
         table.setForeground(TEXT_PRIMARY);
-        table.setSelectionBackground(new Color(0x2B3A67));
-        table.setSelectionForeground(ACCENT_GOLD);
-        table.setGridColor(new Color(0x1E253D));
+        table.setSelectionBackground(new Color(0x362C1A));
+        table.setSelectionForeground(ACCENT_GOLD_HI);
+        table.setGridColor(new Color(0x212530));
         table.setShowHorizontalLines(true);
         table.setShowVerticalLines(false);
         table.setRowHeight(32);
@@ -209,10 +209,10 @@ public final class Theme {
 
         JTableHeader hdr = table.getTableHeader();
         hdr.setBackground(BG_CARD);
-        hdr.setForeground(ACCENT_CYAN);
+        hdr.setForeground(ACCENT_GOLD);
         hdr.setFont(pixelFont(8.5f));
         hdr.setPreferredSize(new Dimension(hdr.getPreferredSize().width, 32));
-        hdr.setBorder(BorderFactory.createMatteBorder(0, 0, 2, 0, BORDER));
+        hdr.setBorder(BorderFactory.createMatteBorder(0, 0, 2, 0, ACCENT_GOLD_BTN));
         hdr.setReorderingAllowed(false);
 
         DefaultTableCellRenderer cellPad = new DefaultTableCellRenderer() {
@@ -222,7 +222,7 @@ public final class Theme {
                 JLabel c = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, false, row, col);
                 c.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
                 if (!isSelected) {
-                    c.setBackground(row % 2 == 0 ? BG_INPUT : new Color(0x121626));
+                    c.setBackground(row % 2 == 0 ? BG_INPUT : new Color(0x13161D));
                     c.setForeground(TEXT_PRIMARY);
                 }
                 return c;

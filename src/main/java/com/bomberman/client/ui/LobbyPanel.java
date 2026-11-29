@@ -48,13 +48,13 @@ public class LobbyPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
 
         // 1. Top Pixel Header Bar
-        PixelPanel topBar = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel topBar = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         topBar.setLayout(new BorderLayout(10, 0));
-        topBar.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        topBar.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
 
         JPanel leftProfile = new JPanel(new BorderLayout(12, 0));
         leftProfile.setOpaque(false);
-        leftProfile.add(new JLabel(PixelSprites.createPlayerIcon(0, 2)), BorderLayout.WEST);
+        leftProfile.add(new JLabel(PixelSprites.createPlayerIcon(0, 2, 1)), BorderLayout.WEST);
 
         JPanel infoCol = new JPanel();
         infoCol.setLayout(new BoxLayout(infoCol, BoxLayout.Y_AXIS));
@@ -121,7 +121,7 @@ public class LobbyPanel extends JPanel {
         roomTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         installRoomTableRenderers();
 
-        PixelPanel roomsPanel = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel roomsPanel = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         roomsPanel.setLayout(new BorderLayout(8, 10));
         roomsPanel.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
         roomsPanel.add(Theme.createLabel("АКТИВНЫЕ ИГРОВЫЕ КОМНАТЫ", Theme.pixelFont(10.5f), Theme.ACCENT_GOLD),
@@ -144,11 +144,11 @@ public class LobbyPanel extends JPanel {
         roomsPanel.add(roomButtons, BorderLayout.SOUTH);
 
         // 3. Right Panel: Global Lobby Chat
-        PixelPanel chatPanel = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel chatPanel = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         chatPanel.setLayout(new BorderLayout(6, 10));
         chatPanel.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
         chatPanel.setPreferredSize(new Dimension(330, 420));
-        chatPanel.add(Theme.createLabel("ОБЩИЙ ЧАТ ЛОББИ", Theme.pixelFont(10.5f), Theme.ACCENT_CYAN),
+        chatPanel.add(Theme.createLabel("ОБЩИЙ ЧАТ ЛОББИ", Theme.pixelFont(10.5f), Theme.ACCENT_GOLD),
                 BorderLayout.NORTH);
 
         globalChatPane.setEditable(false);
@@ -160,7 +160,7 @@ public class LobbyPanel extends JPanel {
 
         JPanel chatBottom = new JPanel(new BorderLayout(8, 0));
         chatBottom.setOpaque(false);
-        PixelButton sendBtn = Theme.createBlueButton("OK");
+        PixelButton sendBtn = Theme.createGoldButton("OK");
         sendBtn.setPreferredSize(new Dimension(64, 38));
         Runnable doSend = () -> {
             String txt = chatInput.getText().trim();

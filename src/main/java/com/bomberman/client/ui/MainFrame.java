@@ -28,9 +28,9 @@ public class MainFrame extends JFrame implements NetworkListener {
     private final LobbyPanel lobbyPanel;
     private final GamePanel gamePanel;
 
-    private final PixelPanel toastPanel = new PixelPanel(Theme.ACCENT_PURPLE_LO,
-            Theme.ACCENT_PURPLE_HI, Theme.BEVEL_OUTER, false);
-    private final JLabel toastLabel = Theme.createLabel("", Theme.FONT_BOLD, Theme.ACCENT_GOLD);
+    private final PixelPanel toastPanel = new PixelPanel(new Color(0x2A1F12),
+            Theme.ACCENT_GOLD, Theme.BEVEL_OUTER, false);
+    private final JLabel toastLabel = Theme.createLabel("", Theme.FONT_BOLD, Theme.ACCENT_GOLD_HI);
     private final Timer toastClearTimer;
 
     private volatile AuthResult currentUser;
@@ -331,7 +331,7 @@ public class MainFrame extends JFrame implements NetworkListener {
     public void onAchievementUnlocked(AchievementInfo achievement) {
         SwingUtilities.invokeLater(() -> showToast(
                 "ДОСТИЖЕНИЕ ОТКРЫТО: «" + achievement.title().toUpperCase() + "» — " + achievement.description(),
-                Theme.ACCENT_PURPLE_LO, Theme.ACCENT_PURPLE_HI, Theme.ACCENT_GOLD
+                new Color(0x2A1F12), Theme.ACCENT_GOLD, Theme.ACCENT_GOLD_HI
         ));
     }
 }

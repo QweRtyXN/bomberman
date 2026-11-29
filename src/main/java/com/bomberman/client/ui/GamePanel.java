@@ -35,11 +35,11 @@ public class GamePanel extends JPanel {
     private final NetworkStats stats;
     private final ArenaCanvas canvas = new ArenaCanvas();
 
-    private final JLabel p1TitleHud = Theme.createLabel("P1: —", Theme.pixelFont(11f), Theme.ACCENT_BLUE);
+    private final JLabel p1TitleHud = Theme.createLabel("P1: —", Theme.pixelFont(10.5f), Theme.ACCENT_GREEN_HI);
     private final JLabel p1SubHud = Theme.createLabel("0 PTS • B:1 R:2 S:0", Theme.FONT_MONO, Theme.TEXT_PRIMARY);
     private final JLabel roundTitleHud = Theme.createLabel("ОЖИДАНИЕ", Theme.FONT_MONO, Theme.TEXT_MUTED);
     private final JLabel timerClockHud = Theme.createLabel("--:--", Theme.pixelFont(14f), Theme.ACCENT_GOLD);
-    private final JLabel p2TitleHud = Theme.createLabel("P2: —", Theme.pixelFont(11f), Theme.ACCENT_RED);
+    private final JLabel p2TitleHud = Theme.createLabel("P2: —", Theme.pixelFont(10.5f), Theme.ACCENT_RED_HI);
     private final JLabel p2SubHud = Theme.createLabel("0 PTS • B:1 R:2 S:0", Theme.FONT_MONO, Theme.TEXT_PRIMARY);
 
     private final JLabel netStatsLabel = Theme.createLabel("TCP: 0/0 | UDP: 0/0 | PING: 0ms",
@@ -81,25 +81,26 @@ public class GamePanel extends JPanel {
         northContainer.setLayout(new BoxLayout(northContainer, BoxLayout.Y_AXIS));
         northContainer.setOpaque(false);
 
-        PixelPanel hudBar = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel hudBar = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         hudBar.setLayout(new BorderLayout(12, 0));
-        hudBar.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        hudBar.setBorder(BorderFactory.createEmptyBorder(6, 14, 6, 14));
 
-        // Left: P1 portrait + text
+        // Left: P1 Radiant Spoon portrait + text
         JPanel p1Box = new JPanel(new BorderLayout(10, 0));
         p1Box.setOpaque(false);
-        p1Box.add(new JLabel(PixelSprites.createPlayerIcon(0, 2)), BorderLayout.WEST);
+        p1Box.add(new JLabel(PixelSprites.createPlayerIcon(0, 2, 1)), BorderLayout.WEST);
         JPanel p1Text = new JPanel();
         p1Text.setLayout(new BoxLayout(p1Text, BoxLayout.Y_AXIS));
         p1Text.setOpaque(false);
+        p1Text.add(Box.createVerticalStrut(4));
         p1Text.add(p1TitleHud);
         p1Text.add(Box.createVerticalStrut(4));
         p1Text.add(p1SubHud);
         p1Box.add(p1Text, BorderLayout.CENTER);
         hudBar.add(p1Box, BorderLayout.WEST);
 
-        // Center: Sunken pixel round & timer badge
-        PixelPanel clockBox = new PixelPanel(Theme.BG_INPUT, true);
+        // Center: Sunken gold-trimmed pixel round & timer badge
+        PixelPanel clockBox = new PixelPanel(Theme.BG_INPUT, Theme.BEVEL_SUNKEN_HI, Theme.ACCENT_GOLD_BTN, false);
         clockBox.setLayout(new BoxLayout(clockBox, BoxLayout.Y_AXIS));
         clockBox.setBorder(BorderFactory.createEmptyBorder(5, 22, 6, 22));
         roundTitleHud.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -107,12 +108,12 @@ public class GamePanel extends JPanel {
         clockBox.add(roundTitleHud);
         clockBox.add(Box.createVerticalStrut(2));
         clockBox.add(timerClockHud);
-        JPanel clockWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        JPanel clockWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 2));
         clockWrap.setOpaque(false);
         clockWrap.add(clockBox);
         hudBar.add(clockWrap, BorderLayout.CENTER);
 
-        // Right: P2 text + portrait
+        // Right: P2 Dire Spoon text + portrait
         JPanel p2Box = new JPanel(new BorderLayout(10, 0));
         p2Box.setOpaque(false);
         JPanel p2Text = new JPanel();
@@ -120,11 +121,12 @@ public class GamePanel extends JPanel {
         p2Text.setOpaque(false);
         p2TitleHud.setAlignmentX(Component.RIGHT_ALIGNMENT);
         p2SubHud.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        p2Text.add(Box.createVerticalStrut(4));
         p2Text.add(p2TitleHud);
         p2Text.add(Box.createVerticalStrut(4));
         p2Text.add(p2SubHud);
         p2Box.add(p2Text, BorderLayout.CENTER);
-        p2Box.add(new JLabel(PixelSprites.createPlayerIcon(1, 2)), BorderLayout.EAST);
+        p2Box.add(new JLabel(PixelSprites.createPlayerIcon(1, 2, 1)), BorderLayout.EAST);
         hudBar.add(p2Box, BorderLayout.EAST);
 
         // Second bar: Retro Network Telemetry Strip
@@ -175,7 +177,7 @@ public class GamePanel extends JPanel {
         sidebar.setPreferredSize(new Dimension(312, 500));
         sidebar.setOpaque(false);
 
-        PixelPanel infoCard = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel infoCard = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         infoCard.setLayout(new BoxLayout(infoCard, BoxLayout.Y_AXIS));
         infoCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
         roomInfoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -216,7 +218,7 @@ public class GamePanel extends JPanel {
         PixelPanel chatCard = new PixelPanel(Theme.BG_PANEL);
         chatCard.setLayout(new BorderLayout(6, 8));
         chatCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
-        chatCard.add(Theme.createLabel("ЧАТ КОМНАТЫ", Theme.pixelFont(9.5f), Theme.ACCENT_CYAN),
+        chatCard.add(Theme.createLabel("ЧАТ КОМНАТЫ", Theme.pixelFont(9.5f), Theme.ACCENT_GOLD),
                 BorderLayout.NORTH);
 
         roomChatPane.setEditable(false);
@@ -228,7 +230,7 @@ public class GamePanel extends JPanel {
 
         JPanel chatInputRow = new JPanel(new BorderLayout(6, 0));
         chatInputRow.setOpaque(false);
-        PixelButton sendChatBtn = Theme.createBlueButton("OK");
+        PixelButton sendChatBtn = Theme.createGoldButton("OK");
         sendChatBtn.setPreferredSize(new Dimension(60, 36));
         Runnable sendChat = () -> {
             String txt = roomChatInput.getText().trim();
@@ -441,8 +443,8 @@ public class GamePanel extends JPanel {
                 appendStyled(doc, msg.text() + "\n", Theme.TEXT_PRIMARY);
             } else {
                 Color nameCol = msg.senderName().equalsIgnoreCase(p1Name)
-                        ? Theme.ACCENT_BLUE_HI
-                        : (msg.senderName().equalsIgnoreCase(p2Name) ? Theme.ACCENT_RED_HI : Theme.ACCENT_CYAN);
+                        ? Theme.ACCENT_GREEN_HI
+                        : (msg.senderName().equalsIgnoreCase(p2Name) ? Theme.ACCENT_RED_HI : Theme.ACCENT_BLUE_HI);
                 appendStyled(doc, msg.senderName() + ": ", nameCol);
                 appendStyled(doc, msg.text() + "\n", Theme.TEXT_PRIMARY);
             }

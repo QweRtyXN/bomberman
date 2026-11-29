@@ -19,7 +19,7 @@ public class AchievementsDialog extends JDialog {
         setSize(700, 430);
         setLocationRelativeTo(owner);
 
-        PixelPanel root = new PixelPanel(Theme.BG_PANEL);
+        PixelPanel root = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         root.setLayout(new BorderLayout(10, 12));
         root.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 
