@@ -20,6 +20,8 @@ public final class GameEngineTest {
         testChainReactionDetonatesBothBombs();
         testSimultaneousDeathProducesDraw();
         testBotEscapesOwnDangerZone();
+        testBotSurvivesAndClearsAcross20RandomMaps();
+        testBotMaxSpeedAndMultiBombNoSelfKill();
     }
 
     private static byte[] createOpenArena() {
@@ -167,5 +169,86 @@ public final class GameEngineTest {
             engine.step(0, botMask, 33);
         }
         assertTrue(engine.getPlayer(1).alive, "Bot must escape its own bomb blast safely");
+    }
+
+    /**
+     * Stress test: runs BotAI solo across 20 random maps (60% bricks, 900 ticks = 30s each = 18,000 ticks)
+     * verifying ZERO self-kills, active brick clearing, and smooth non-jittery movement.
+     */
+    private static void testBotSurvivesAndClearsAcross20RandomMaps() {
+        int totalBlocksCleared = 0;
+        int totalBombsPlaced = 0;
+        int totalReversals = 0;
+
+        for (int seed = 100; seed < 120; seed++) {
+            GameEngine engine = new GameEngine(1, 60, new Random(seed));
+            BotAI bot = new BotAI(1);
+            int prevMoveDir = 0;
+
+            for (int tick = 0; tick < 900; tick++) {
+                int mask = bot.decideInput(engine);
+                int moveDir = mask & 0x0F;
+                if (isOppositeDir(prevMoveDir, moveDir)) {
+                    totalReversals++;
+                }
+                if (moveDir != 0) {
+                    prevMoveDir = moveDir;
+                }
+                engine.step(0, mask, Constants.TICK_INTERVAL_MS);
+                assertTrue(engine.getPlayer(1).alive,
+                        "Bot killed itself on seed=" + seed + " tick=" + tick
+                                + " pos=(" + engine.getPlayer(1).x + "," + engine.getPlayer(1).y + ")");
+                if (engine.isRoundOver()) {
+                    break;
+                }
+            }
+            assertTrue(engine.getPlayer(1).bombsPlaced >= 3,
+                    "Bot should actively place bombs on seed=" + seed + " (placed=" + engine.getPlayer(1).bombsPlaced + ")");
+            assertTrue(engine.getPlayer(1).blocksDestroyed >= 2,
+                    "Bot should destroy bricks on seed=" + seed + " (destroyed=" + engine.getPlayer(1).blocksDestroyed + ")");
+            totalBlocksCleared += engine.getPlayer(1).blocksDestroyed;
+            totalBombsPlaced += engine.getPlayer(1).bombsPlaced;
+        }
+        assertTrue(totalBlocksCleared >= 120, "Bot cleared bricks actively across 20 maps: " + totalBlocksCleared);
+        assertTrue(totalBombsPlaced >= 100, "Bot planted bombs actively across 20 maps: " + totalBombsPlaced);
+        // Very few immediate direction reversals (only legit turns when retreating from a newly placed bomb!)
+        assertTrue(totalReversals < totalBombsPlaced * 2 + 40,
+                "Bot movement must be smooth without jitter (reversals=" + totalReversals + ", bombs=" + totalBombsPlaced + ")");
+    }
+
+    /**
+     * Verifies zero vibration and zero self-kills even when bot has max speed (level 3),
+     * multiple bombs (3), and long blast radius (4).
+     */
+    private static void testBotMaxSpeedAndMultiBombNoSelfKill() {
+        for (int seed = 200; seed < 210; seed++) {
+            GameEngine engine = new GameEngine(1, 55, new Random(seed));
+            GameEngine.EnginePlayer bp = engine.getPlayer(1);
+            bp.speedLevel = Constants.MAX_SPEED_LEVEL;
+            bp.maxBombs = 3;
+            bp.blastRadius = 4;
+
+            BotAI bot = new BotAI(1);
+            int prevMove = 0;
+            int reversals = 0;
+            for (int tick = 0; tick < 600; tick++) {
+                int mask = bot.decideInput(engine);
+                int move = mask & 0x0F;
+                if (isOppositeDir(prevMove, move)) reversals++;
+                if (move != 0) prevMove = move;
+                engine.step(0, mask, Constants.TICK_INTERVAL_MS);
+                assertTrue(bp.alive, "Max-speed bot killed itself on seed=" + seed + " tick=" + tick);
+                if (engine.isRoundOver()) break;
+            }
+            assertTrue(reversals < bp.bombsPlaced * 3 + 15,
+                    "High-speed bot must not vibrate (seed=" + seed + ", reversals=" + reversals + ")");
+        }
+    }
+
+    private static boolean isOppositeDir(int a, int b) {
+        return (a == InputMask.LEFT && b == InputMask.RIGHT)
+                || (a == InputMask.RIGHT && b == InputMask.LEFT)
+                || (a == InputMask.UP && b == InputMask.DOWN)
+                || (a == InputMask.DOWN && b == InputMask.UP);
     }
 }
