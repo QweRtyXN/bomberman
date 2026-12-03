@@ -16,10 +16,15 @@ public final class TcpSocketIO {
     private TcpSocketIO() {}
 
     /**
-     * Reads exactly 'length' bytes from TCP InputStream.
-     * Returns false on clean EOF before any byte of a frame was read;
-     * throws EOFException if EOF occurs mid-frame.
+     * Читает ровно {@code length} байт из потокового TCP-сокета, защищаясь от фрагментации и склейки.
+     *
+     * @param in     входной поток сокета
+     * @param buffer целевой буфер
+     * @param length точное количество байт для чтения
+     * @return {@code false} при чистом EOF до начала кадра
+     * @throws java.io.EOFException если соединение оборвалось в середине кадра
      */
+
     public static boolean readExact(InputStream in, byte[] buffer, int length) throws IOException {
         int totalRead = 0;
         while (totalRead < length) {

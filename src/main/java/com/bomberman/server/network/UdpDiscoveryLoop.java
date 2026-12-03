@@ -11,9 +11,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
 
 /**
- * UDP Broadcast responder (Seminar S02) allowing clients on the local network
- * to discover running Bomberman servers automatically without typing an IP address.
- */
+     * Читает ровно {@code length} байт из потокового TCP-сокета, защищаясь от фрагментации и склейки.
+     *
+     * @param in     входной поток сокета
+     * @param buffer целевой буфер
+     * @param length точное количество байт для чтения
+     * @return {@code false} при чистом EOF до начала кадра
+     * @throws java.io.EOFException если соединение оборвалось в середине кадра
+     */
+
 public class UdpDiscoveryLoop {
     private final DatagramSocket socket;
     private final String serverName;
