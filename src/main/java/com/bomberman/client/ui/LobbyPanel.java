@@ -21,7 +21,7 @@ import java.util.List;
 public class LobbyPanel extends JPanel {
     public interface LobbyActions {
         void onRefreshRooms();
-        void onCreateRoom(String name, GameMode mode, int roundsToWin, int softPercent);
+        void onCreateRoom(String name, int roundsToWin, int softPercent);
         void onJoinRoom(int roomId, RoomRole role);
         void onSendGlobalChat(String text);
         void onRequestTopScores();
@@ -110,7 +110,7 @@ public class LobbyPanel extends JPanel {
 
         // 2. Left Panel: Active Rooms Table
         roomTableModel = new DefaultTableModel(
-                new Object[]{"ID", "КОМНАТА", "РЕЖИМ", "ИГРОКИ", "ЗРИТ.", "РАУНД.", "СТАТУС"}, 0) {
+                new Object[]{"ID", "КОМНАТА", "ИГРОКИ (1v1)", "ЗРИТ.", "РАУНД.", "СТАТУС"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -183,13 +183,12 @@ public class LobbyPanel extends JPanel {
     }
 
     private void installRoomTableRenderers() {
-        roomTable.getColumnModel().getColumn(0).setPreferredWidth(46);
-        roomTable.getColumnModel().getColumn(1).setPreferredWidth(145);
-        roomTable.getColumnModel().getColumn(2).setPreferredWidth(92);
-        roomTable.getColumnModel().getColumn(3).setPreferredWidth(175);
-        roomTable.getColumnModel().getColumn(4).setPreferredWidth(54);
-        roomTable.getColumnModel().getColumn(5).setPreferredWidth(68);
-        roomTable.getColumnModel().getColumn(6).setPreferredWidth(105);
+        roomTable.getColumnModel().getColumn(0).setPreferredWidth(48);
+        roomTable.getColumnModel().getColumn(1).setPreferredWidth(165);
+        roomTable.getColumnModel().getColumn(2).setPreferredWidth(215);
+        roomTable.getColumnModel().getColumn(3).setPreferredWidth(58);
+        roomTable.getColumnModel().getColumn(4).setPreferredWidth(72);
+        roomTable.getColumnModel().getColumn(5).setPreferredWidth(110);
 
         DefaultTableCellRenderer colored = new DefaultTableCellRenderer() {
             @Override
@@ -201,9 +200,8 @@ public class LobbyPanel extends JPanel {
                     c.setBackground(row % 2 == 0 ? Theme.BG_INPUT : new Color(0x131829));
                     String s = val == null ? "" : val.toString();
                     if (col == 0) c.setForeground(Theme.ACCENT_GOLD);
-                    else if (col == 2) c.setForeground(s.contains("PvE") ? Theme.ACCENT_CYAN : Theme.TEXT_PRIMARY);
-                    else if (col == 4) c.setForeground(Theme.ACCENT_PURPLE_HI);
-                    else if (col == 6) {
+                    else if (col == 3) c.setForeground(Theme.ACCENT_PURPLE_HI);
+                    else if (col == 5) {
                         if (s.contains("ОЖИДАНИЕ")) c.setForeground(Theme.ACCENT_GREEN_HI);
                         else if (s.contains("МАТЧ")) c.setForeground(Theme.ACCENT_ORANGE);
                         else c.setForeground(Theme.TEXT_MUTED);
@@ -246,7 +244,6 @@ public class LobbyPanel extends JPanel {
         this.cachedRooms = new ArrayList<>(rooms);
         roomTableModel.setRowCount(0);
         for (RoomInfo r : rooms) {
-            String modeStr = r.mode() == GameMode.PVE ? "PvE Bot" : "1v1 PvP";
             String statusStr = switch (r.status()) {
                 case WAITING -> "ОЖИДАНИЕ";
                 case PLAYING -> "ИДЁТ МАТЧ";
@@ -256,7 +253,7 @@ public class LobbyPanel extends JPanel {
                     + (r.player1Name().isEmpty() ? "" : " [" + r.player1Name()
                     + (r.player2Name().isEmpty() ? "" : " vs " + r.player2Name()) + "]");
             roomTableModel.addRow(new Object[]{
-                    "#" + r.roomId(), r.roomName(), modeStr, playersStr,
+                    "#" + r.roomId(), r.roomName(), playersStr,
                     r.spectatorCount(), "до " + r.roundsToWin(), statusStr
             });
         }
@@ -294,33 +291,24 @@ public class LobbyPanel extends JPanel {
 
     private void openCreateRoomDialog() {
         JTextField nameField = Theme.createTextField("Арена #" + (cachedRooms.size() + 1), 16);
-        JComboBox<String> modeBox = new JComboBox<>(new String[]{
-                "1v1 PvP (Игрок против Игрока)",
-                "PvE (Игрок против Серверного Бота)"
-        });
-        Theme.styleComboBox(modeBox);
         JSpinner roundsSpinner = new JSpinner(new SpinnerNumberModel(2, 1, 5, 1));
         JSpinner blocksSpinner = new JSpinner(new SpinnerNumberModel(60, 30, 80, 5));
 
         PixelPanel form = new PixelPanel(Theme.BG_PANEL);
-        form.setLayout(new GridLayout(4, 2, 10, 10));
+        form.setLayout(new GridLayout(3, 2, 10, 10));
         form.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        form.add(Theme.createLabel("НАЗВАНИЕ:", Theme.FONT_BOLD, Theme.ACCENT_GOLD));
+        form.add(Theme.createLabel("НАЗВАНИЕ КОМНАТЫ:", Theme.FONT_BOLD, Theme.ACCENT_GOLD));
         form.add(nameField);
-        form.add(Theme.createLabel("РЕЖИМ ИГРЫ:", Theme.FONT_BOLD, Theme.ACCENT_GOLD));
-        form.add(modeBox);
         form.add(Theme.createLabel("ПОБЕД В РАУНДАХ:", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
         form.add(roundsSpinner);
-        form.add(Theme.createLabel("КИРПИЧИ (%):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
+        form.add(Theme.createLabel("ЯЩИКИ НА КАРТЕ (%):", Theme.FONT_BOLD, Theme.TEXT_PRIMARY));
         form.add(blocksSpinner);
 
-        int res = JOptionPane.showConfirmDialog(this, form, "СОЗДАТЬ НОВУЮ ИГРУ",
+        int res = JOptionPane.showConfirmDialog(this, form, "СОЗДАТЬ КОМНАТУ 1v1",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (res == JOptionPane.OK_OPTION) {
-            GameMode mode = modeBox.getSelectedIndex() == 1 ? GameMode.PVE : GameMode.PVP;
             actions.onCreateRoom(
                     nameField.getText().trim(),
-                    mode,
                     (Integer) roundsSpinner.getValue(),
                     (Integer) blocksSpinner.getValue()
             );

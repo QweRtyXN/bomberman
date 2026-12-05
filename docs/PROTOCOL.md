@@ -2,7 +2,7 @@
 
 ## 1. Общие положения
 
-**BMBP (Bomberman Binary Protocol)** — прикладной бинарный протокол клиент-серверного взаимодействия для многопользовательской сетевой игры Bomberman (1v1 PvP / PvE) с поддержкой нескольких одновременных комнат, зрительского режима (Spectator Mode), чатов, таблицы рекордов, достижений и параллельной работы по транспортным протоколам **TCP** и **UDP**.
+**BMBP (Bomberman Binary Protocol)** — прикладной бинарный протокол клиент-серверного взаимодействия для многопользовательской сетевой игры Bomberman (1v1 PvP) с поддержкой нескольких одновременных комнат, зрительского режима (Spectator Mode), чатов, таблицы рекордов, достижений и параллельной работы по транспортным протоколам **TCP** и **UDP**.
 
 ### 1.1. Сетевые порты по умолчанию
 | Назначение | Транспорт | Порт по умолчанию | Сокет Java |
@@ -104,11 +104,11 @@
 | Код | Название | Напр. | Транспорт | Формат Payload |
 | :---: | :--- | :---: | :---: | :--- |
 | `0x20` | `ROOM_LIST_REQ` | C → S | TCP | *(пусто, 0 Б)* |
-| `0x21` | `ROOM_LIST_RESP` | S → C | TCP | `uint16 count`, затем `count` записей: `int32 roomId`, `string roomName`, `uint8 mode` (`0=PVP, 1=PVE`), `uint8 status` (`0=WAITING, 1=PLAYING, 2=FINISHED`), `uint8 playerCount`, `uint8 maxPlayers`, `uint16 spectatorCount`, `uint8 roundsToWin`, `string player1Name`, `string player2Name` |
-| `0x22` | `ROOM_CREATE_REQ` | C → S | TCP | `string roomName`, `uint8 mode` (`0=PVP, 1=PVE`), `uint8 roundsToWin` (`1..5`), `uint8 softBlockPercent` (`30..80`) |
+| `0x21` | `ROOM_LIST_RESP` | S → C | TCP | `uint16 count`, затем `count` записей: `int32 roomId`, `string roomName`, `uint8 status` (`0=WAITING, 1=PLAYING, 2=FINISHED`), `uint8 playerCount`, `uint8 maxPlayers`, `uint16 spectatorCount`, `uint8 roundsToWin`, `string player1Name`, `string player2Name` |
+| `0x22` | `ROOM_CREATE_REQ` | C → S | TCP | `string roomName`, `uint8 roundsToWin` (`1..5`), `uint8 softBlockPercent` (`30..80`) |
 | `0x23` | `ROOM_JOIN_REQ` | C → S | TCP | `int32 roomId`, `uint8 role` (`0=PLAYER, 1=SPECTATOR`) |
 | `0x24` | `ROOM_LEAVE_REQ` | C → S | TCP | *(пусто, 0 Б)* |
-| `0x25` | `ROOM_STATE_PUSH` | S → C | TCP | `int32 roomId`, `string roomName`, `uint8 mode`, `uint8 status`, `uint8 yourRole`, `int8 yourSlot` (`0, 1, -1`), `uint8 roundsToWin`, `string player1Name`, `bool player1Ready`, `string player2Name`, `bool player2Ready`, `uint16 spectatorCount`, затем `spectatorCount × string spectatorName` |
+| `0x25` | `ROOM_STATE_PUSH` | S → C | TCP | `int32 roomId`, `string roomName`, `uint8 status`, `uint8 yourRole`, `int8 yourSlot` (`0, 1, -1`), `uint8 roundsToWin`, `string player1Name`, `bool player1Ready`, `string player2Name`, `bool player2Ready`, `uint16 spectatorCount`, затем `spectatorCount × string spectatorName` |
 | `0x26` | `PLAYER_READY_REQ` | C → S | TCP | `bool ready` |
 | `0x27` | `MATCH_START_PUSH` | S → C | TCP | `int32 roomId`, `uint8 mapWidth`, `uint8 mapHeight`, `uint8 roundsToWin`, `uint8 currentRound`, `string player1Name`, `string player2Name` |
 | `0x28` | `ROUND_END_PUSH` | S → C | TCP | `int32 roomId`, `uint8 roundNumber`, `int8 winnerSlot` (`0, 1, -1=DRAW`), `string winnerName`, `uint8 p1RoundsWon`, `uint8 p2RoundsWon`, `int32 p1Score`, `int32 p2Score`, `string reason` |

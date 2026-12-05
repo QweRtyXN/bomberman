@@ -5,7 +5,6 @@ import java.util.List;
 public record RoomStateData(
         int roomId,
         String roomName,
-        GameMode mode,
         RoomStatus status,
         RoomRole yourRole,
         int yourSlot,

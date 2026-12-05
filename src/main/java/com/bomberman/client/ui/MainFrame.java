@@ -66,9 +66,9 @@ public class MainFrame extends JFrame implements NetworkListener {
             }
 
             @Override
-            public void onCreateRoom(String name, GameMode mode, int roundsToWin, int softPercent) {
+            public void onCreateRoom(String name, int roundsToWin, int softPercent) {
                 gamePanel.resetForNewRoom();
-                networkClient.createRoom(name, mode, roundsToWin, softPercent);
+                networkClient.createRoom(name, roundsToWin, softPercent);
             }
 
             @Override

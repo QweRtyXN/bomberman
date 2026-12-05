@@ -2,7 +2,6 @@ package com.bomberman.server.service;
 
 import com.bomberman.server.storage.DatabaseManager;
 import com.bomberman.shared.model.AchievementInfo;
-import com.bomberman.shared.model.GameMode;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,8 +16,8 @@ public class AchievementService {
             new Definition("FIRST_BLOOD", "Первая победа", "Выиграйте свой первый матч в Bomberman."),
             new Definition("CHAIN_REACTION", "Цепная реакция", "Вызовите цепную детонацию двух или более бомб."),
             new Definition("DEMOLITIONIST", "Подрывник", "Разрушьте суммарно 30 кирпичных блоков."),
-            new Definition("FLAWLESS", "Сухая победа", "Выиграйте матч, не проиграв ни одного раунда."),
-            new Definition("BOT_SLAYER", "Победитель ИИ", "Одержите победу над серверным ботом в режиме PvE."),
+            new Definition("FLAWLESS", "Сухая победа", "Выиграйте матч 1v1, не проиграв ни одного раунда."),
+            new Definition("VETERAN", "Ветеран арены", "Одержите суммарно 3 победы в матчах 1v1."),
             new Definition("BOMB_MASTER", "Мастер бомб", "Установите суммарно 20 бомб."),
             new Definition("CHAT_ACTIVE", "Голос арены", "Отправьте сообщение в игровой чат."),
             new Definition("SPECTATOR_FAN", "Зритель", "Подключитесь к матчу в режиме наблюдателя (Spectator Mode).")
@@ -72,7 +71,7 @@ public class AchievementService {
     }
 
     public List<AchievementInfo> evaluateAfterMatch(int userId, boolean won, int opponentRoundsWon,
-                                                    int roundsToWin, GameMode mode) {
+                                                    int roundsToWin) {
         List<AchievementInfo> newlyUnlocked = new ArrayList<>();
         if (userId <= 0) return newlyUnlocked;
 
@@ -81,13 +80,13 @@ public class AchievementService {
             if (opponentRoundsWon == 0 && roundsToWin >= 1) {
                 tryUnlock(userId, "FLAWLESS").ifPresent(newlyUnlocked::add);
             }
-            if (mode == GameMode.PVE) {
-                tryUnlock(userId, "BOT_SLAYER").ifPresent(newlyUnlocked::add);
-            }
         }
 
         DatabaseManager.UserStats stats = db.getUserStats(userId);
         if (stats != null) {
+            if (stats.wins() >= 3) {
+                tryUnlock(userId, "VETERAN").ifPresent(newlyUnlocked::add);
+            }
             if (stats.blocksDestroyed() >= 30) {
                 tryUnlock(userId, "DEMOLITIONIST").ifPresent(newlyUnlocked::add);
             }

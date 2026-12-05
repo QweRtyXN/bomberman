@@ -1,7 +1,6 @@
 package com.bomberman.server.storage;
 
 import com.bomberman.shared.model.AuthResult;
-import com.bomberman.shared.model.GameMode;
 import com.bomberman.shared.model.ScoreEntry;
 
 import javax.crypto.SecretKey;
@@ -199,7 +198,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
-    public void recordMatch(String roomName, GameMode mode,
+    public void recordMatch(String roomName,
                             Integer p1UserId, Integer p2UserId, Integer winnerUserId,
                             int p1Score, int p2Score,
                             int p1Blocks, int p2Blocks,
@@ -214,7 +213,7 @@ public class DatabaseManager implements AutoCloseable {
                             "INSERT INTO match_history(room_name, mode, player1_id, player2_id, winner_id, score1, score2, finished_at) " +
                                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
                         ps.setString(1, roomName);
-                        ps.setString(2, mode.name());
+                        ps.setString(2, "PVP");
                         if (p1UserId != null) ps.setInt(3, p1UserId); else ps.setNull(3, Types.INTEGER);
                         if (p2UserId != null) ps.setInt(4, p2UserId); else ps.setNull(4, Types.INTEGER);
                         if (winnerUserId != null) ps.setInt(5, winnerUserId); else ps.setNull(5, Types.INTEGER);

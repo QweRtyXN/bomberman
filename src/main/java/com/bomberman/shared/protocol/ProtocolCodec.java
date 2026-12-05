@@ -226,7 +226,6 @@ public final class ProtocolCodec {
         for (RoomInfo room : rooms) {
             w.writeInt32(room.roomId())
                     .writeString(room.roomName())
-                    .writeUInt8(room.mode().getCode())
                     .writeUInt8(room.status().getCode())
                     .writeUInt8(room.playerCount())
                     .writeUInt8(room.maxPlayers())
@@ -246,7 +245,6 @@ public final class ProtocolCodec {
             list.add(new RoomInfo(
                     r.readInt32(),
                     r.readString(),
-                    GameMode.fromCode(r.readUInt8()),
                     RoomStatus.fromCode(r.readUInt8()),
                     r.readUInt8(),
                     r.readUInt8(),
@@ -259,12 +257,11 @@ public final class ProtocolCodec {
         return list;
     }
 
-    public record RoomCreateReqMsg(String roomName, GameMode mode, int roundsToWin, int softBlockPercent) {}
+    public record RoomCreateReqMsg(String roomName, int roundsToWin, int softBlockPercent) {}
 
-    public static byte[] encodeRoomCreateReq(String roomName, GameMode mode, int roundsToWin, int softBlockPercent) {
+    public static byte[] encodeRoomCreateReq(String roomName, int roundsToWin, int softBlockPercent) {
         return new BinaryWriter(64)
                 .writeString(roomName)
-                .writeUInt8(mode.getCode())
                 .writeUInt8(roundsToWin)
                 .writeUInt8(softBlockPercent)
                 .toByteArray();
@@ -274,7 +271,6 @@ public final class ProtocolCodec {
         BinaryReader r = new BinaryReader(payload);
         return new RoomCreateReqMsg(
                 r.readString(),
-                GameMode.fromCode(r.readUInt8()),
                 r.readUInt8(),
                 r.readUInt8()
         );
@@ -300,7 +296,6 @@ public final class ProtocolCodec {
         BinaryWriter w = new BinaryWriter(128);
         w.writeInt32(s.roomId())
                 .writeString(s.roomName())
-                .writeUInt8(s.mode().getCode())
                 .writeUInt8(s.status().getCode())
                 .writeUInt8(s.yourRole().getCode())
                 .writeInt8(s.yourSlot())
@@ -320,7 +315,6 @@ public final class ProtocolCodec {
         BinaryReader r = new BinaryReader(payload);
         int roomId = r.readInt32();
         String roomName = r.readString();
-        GameMode mode = GameMode.fromCode(r.readUInt8());
         RoomStatus status = RoomStatus.fromCode(r.readUInt8());
         RoomRole yourRole = RoomRole.fromCode(r.readUInt8());
         int yourSlot = r.readInt8();
@@ -335,7 +329,7 @@ public final class ProtocolCodec {
             specs.add(r.readString());
         }
         return new RoomStateData(
-                roomId, roomName, mode, status, yourRole, yourSlot, roundsToWin,
+                roomId, roomName, status, yourRole, yourSlot, roundsToWin,
                 p1Name, p1Ready, p2Name, p2Ready, specs
         );
     }

@@ -134,9 +134,9 @@ public class GameNetworkClient {
         sendTcp(MsgType.ROOM_LIST_REQ, new byte[0]);
     }
 
-    public void createRoom(String roomName, GameMode mode, int roundsToWin, int softBlockPercent) {
+    public void createRoom(String roomName, int roundsToWin, int softBlockPercent) {
         sendTcp(MsgType.ROOM_CREATE_REQ,
-                ProtocolCodec.encodeRoomCreateReq(roomName, mode, roundsToWin, softBlockPercent));
+                ProtocolCodec.encodeRoomCreateReq(roomName, roundsToWin, softBlockPercent));
     }
 
     public void joinRoom(int roomId, RoomRole role) {

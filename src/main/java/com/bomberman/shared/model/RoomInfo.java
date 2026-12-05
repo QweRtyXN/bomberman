@@ -3,7 +3,6 @@ package com.bomberman.shared.model;
 public record RoomInfo(
         int roomId,
         String roomName,
-        GameMode mode,
         RoomStatus status,
         int playerCount,
         int maxPlayers,

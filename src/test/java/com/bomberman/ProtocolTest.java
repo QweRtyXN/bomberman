@@ -153,14 +153,18 @@ public final class ProtocolTest {
         assertEquals("a@b.c", auth.email(), "Auth email");
 
         var rooms = ProtocolCodec.decodeRoomListResp(ProtocolCodec.encodeRoomListResp(List.of(
-                new RoomInfo(1, "Duel", GameMode.PVP, RoomStatus.PLAYING, 2, 2, 4, 2, "A", "B")
+                new RoomInfo(1, "Duel", RoomStatus.PLAYING, 2, 2, 4, 2, "A", "B")
         )));
         assertEquals(1, rooms.size(), "Rooms list size");
         assertEquals(4, rooms.get(0).spectatorCount(), "Spectator count");
 
+        var createReq = ProtocolCodec.decodeRoomCreateReq(ProtocolCodec.encodeRoomCreateReq("Arena", 3, 55));
+        assertEquals("Arena", createReq.roomName(), "Create room name");
+        assertEquals(3, createReq.roundsToWin(), "Create rounds");
+
         var rs = ProtocolCodec.decodeRoomStatePush(ProtocolCodec.encodeRoomStatePush(
-                new RoomStateData(1, "Duel", GameMode.PVE, RoomStatus.WAITING, RoomRole.SPECTATOR,
-                        -1, 2, "Alice", true, "Bot", true, List.of("Spec1", "Spec2"))));
+                new RoomStateData(1, "Duel", RoomStatus.WAITING, RoomRole.SPECTATOR,
+                        -1, 2, "Alice", true, "Bob", true, List.of("Spec1", "Spec2"))));
         assertEquals(RoomRole.SPECTATOR, rs.yourRole(), "Role");
         assertEquals(-1, rs.yourSlot(), "Slot");
         assertEquals(2, rs.spectators().size(), "Spectators list");

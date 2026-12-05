@@ -16,15 +16,12 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Isolated authoritative game room supporting 1v1 PvP or PvE (vs ServerBot)
- * plus unlimited simultaneous spectators and a dedicated room chat.
+ * Isolated authoritative 1v1 PvP game room supporting two human players,
+ * unlimited simultaneous spectators, and a dedicated room chat.
  */
 public class GameRoom {
-    public static final String BOT_NAME = "ServerBot (AI)";
-
     private final int roomId;
     private final String roomName;
-    private final GameMode mode;
     private final int roundsToWin;
     private final int softBlockPercent;
     private final DatabaseManager db;
@@ -41,40 +38,33 @@ public class GameRoom {
     private final List<ClientSession> spectators = new CopyOnWriteArrayList<>();
 
     private GameEngine engine;
-    private BotAI botAI;
     private volatile int p1InputMask;
     private volatile int p2InputMask;
     private int intermissionLeftMs;
     private ScheduledFuture<?> tickTask;
 
-    public GameRoom(int roomId, String roomName, GameMode mode, int roundsToWin, int softBlockPercent,
+    public GameRoom(int roomId, String roomName, int roundsToWin, int softBlockPercent,
                     DatabaseManager db, AchievementService achievementService,
                     UdpServerLoop udpLoop, Runnable onRoomChangedCallback) {
         this.roomId = roomId;
         this.roomName = roomName;
-        this.mode = mode;
         this.roundsToWin = Math.max(1, Math.min(5, roundsToWin));
         this.softBlockPercent = Math.max(25, Math.min(80, softBlockPercent));
         this.db = db;
         this.achievementService = achievementService;
         this.udpLoop = udpLoop;
         this.onRoomChangedCallback = onRoomChangedCallback;
-        if (mode == GameMode.PVE) {
-            this.player2Ready = true;
-            this.botAI = new BotAI(1);
-        }
     }
 
     public int getRoomId() { return roomId; }
     public String getRoomName() { return roomName; }
-    public GameMode getMode() { return mode; }
 
     public RoomInfo toRoomInfo() {
         synchronized (lock) {
-            int pCount = (player1 != null ? 1 : 0) + (mode == GameMode.PVE ? 1 : (player2 != null ? 1 : 0));
+            int pCount = (player1 != null ? 1 : 0) + (player2 != null ? 1 : 0);
             String p1Name = player1 != null ? player1.getUsername() : "";
-            String p2Name = mode == GameMode.PVE ? BOT_NAME : (player2 != null ? player2.getUsername() : "");
-            return new RoomInfo(roomId, roomName, mode, status, pCount, 2,
+            String p2Name = player2 != null ? player2.getUsername() : "";
+            return new RoomInfo(roomId, roomName, status, pCount, 2,
                     spectators.size(), roundsToWin, p1Name, p2Name);
         }
     }
@@ -88,13 +78,11 @@ public class GameRoom {
                 session.setCurrentRoomId(roomId);
                 session.setCurrentRole(RoomRole.SPECTATOR);
                 broadcastRoomStateLocked();
-                // Immediately send latest arena snapshot if a game is currently running
                 if (status == RoomStatus.PLAYING && engine != null) {
                     session.sendTcp(MsgType.MATCH_START_PUSH, ProtocolCodec.encodeMatchStartPush(buildMatchStartMsgLocked()));
                     session.sendRealtime(MsgType.WORLD_SNAPSHOT,
                             ProtocolCodec.encodeWorldSnapshot(engine.buildSnapshot(roomId)), udpLoop);
                 }
-                // Unlock Spectator achievement
                 achievementService.tryUnlock(session.getUserId(), "SPECTATOR_FAN")
                         .ifPresent(a -> session.sendTcp(MsgType.ACHIEVEMENT_UNLOCKED_PUSH,
                                 ProtocolCodec.encodeAchievementUnlockedPush(a)));
@@ -109,7 +97,7 @@ public class GameRoom {
             if (player1 == null) {
                 player1 = session;
                 player1Ready = false;
-            } else if (mode == GameMode.PVP && player2 == null) {
+            } else if (player2 == null) {
                 player2 = session;
                 player2Ready = false;
             } else {
@@ -142,9 +130,7 @@ public class GameRoom {
             }
             broadcastRoomStateLocked();
 
-            boolean bothReady = player1 != null && player1Ready
-                    && (mode == GameMode.PVE || (player2 != null && player2Ready));
-            if (bothReady) {
+            if (player1 != null && player1Ready && player2 != null && player2Ready) {
                 startMatchLocked(scheduler);
             }
         }
@@ -157,16 +143,12 @@ public class GameRoom {
         p2InputMask = 0;
         intermissionLeftMs = 0;
         engine = new GameEngine(roundsToWin, softBlockPercent, new Random());
-        if (mode == GameMode.PVE) {
-            botAI = new BotAI(1);
-        }
 
         broadcastRoomStateLocked();
         byte[] startPayload = ProtocolCodec.encodeMatchStartPush(buildMatchStartMsgLocked());
         broadcastTcpToAllLocked(MsgType.MATCH_START_PUSH, startPayload);
-        broadcastSystemChatLocked("Матч начался! Игра до " + roundsToWin + " побед(ы).");
+        broadcastSystemChatLocked("Матч 1v1 начался! Игра до " + roundsToWin + " побед(ы).");
 
-        // Push initial frame immediately so clients see the arena on frame 0
         byte[] snapBytes = ProtocolCodec.encodeWorldSnapshot(engine.buildSnapshot(roomId));
         broadcastRealtimeToAllLocked(MsgType.WORLD_SNAPSHOT, snapBytes);
 
@@ -212,9 +194,7 @@ public class GameRoom {
                 return;
             }
 
-            int m1 = p1InputMask;
-            int m2 = (mode == GameMode.PVE && botAI != null) ? botAI.decideInput(engine) : p2InputMask;
-            GameEngine.TickOutcome outcome = engine.step(m1, m2, Constants.TICK_INTERVAL_MS);
+            GameEngine.TickOutcome outcome = engine.step(p1InputMask, p2InputMask, Constants.TICK_INTERVAL_MS);
 
             // Live chain-reaction achievements
             for (int slot : outcome.chainReactionSlots()) {
@@ -261,16 +241,16 @@ public class GameRoom {
         stopTickTaskLocked();
         status = RoomStatus.FINISHED;
         player1Ready = false;
-        player2Ready = (mode == GameMode.PVE);
+        player2Ready = false;
 
         GameEngine.EnginePlayer ep1 = engine.getPlayer(0);
         GameEngine.EnginePlayer ep2 = engine.getPlayer(1);
         Integer p1Uid = player1 != null ? player1.getUserId() : null;
-        Integer p2Uid = (mode == GameMode.PVP && player2 != null) ? player2.getUserId() : null;
+        Integer p2Uid = player2 != null ? player2.getUserId() : null;
         Integer winUid = winnerSlot == 0 ? p1Uid : (winnerSlot == 1 ? p2Uid : null);
         boolean isDraw = winnerSlot < 0;
 
-        db.recordMatch(roomName, mode, p1Uid, p2Uid, winUid,
+        db.recordMatch(roomName, p1Uid, p2Uid, winUid,
                 ep1.score, ep2.score,
                 ep1.blocksDestroyed, ep2.blocksDestroyed,
                 ep1.bombsPlaced, ep2.bombsPlaced,
@@ -291,17 +271,16 @@ public class GameRoom {
         broadcastTcpToAllLocked(MsgType.MATCH_END_PUSH, ProtocolCodec.encodeMatchEndPush(matchSummary));
         broadcastSystemChatLocked("Матч завершён! Победитель: " + (isDraw ? "Ничья" : winnerName) + ".");
 
-        // Evaluate achievements for human participants
         if (player1 != null) {
             List<AchievementInfo> unlocked = achievementService.evaluateAfterMatch(
-                    player1.getUserId(), winnerSlot == 0, ep2.roundsWon, roundsToWin, mode);
+                    player1.getUserId(), winnerSlot == 0, ep2.roundsWon, roundsToWin);
             for (AchievementInfo a : unlocked) {
                 player1.sendTcp(MsgType.ACHIEVEMENT_UNLOCKED_PUSH, ProtocolCodec.encodeAchievementUnlockedPush(a));
             }
         }
         if (player2 != null) {
             List<AchievementInfo> unlocked = achievementService.evaluateAfterMatch(
-                    player2.getUserId(), winnerSlot == 1, ep1.roundsWon, roundsToWin, mode);
+                    player2.getUserId(), winnerSlot == 1, ep1.roundsWon, roundsToWin);
             for (AchievementInfo a : unlocked) {
                 player2.sendTcp(MsgType.ACHIEVEMENT_UNLOCKED_PUSH, ProtocolCodec.encodeAchievementUnlockedPush(a));
             }
@@ -311,7 +290,6 @@ public class GameRoom {
     }
 
     public void applyPlayerInput(ClientSession session, int inputMask) {
-        // Strictly ignore inputs from spectators or non-playing sessions
         if (session.getCurrentRole() != RoomRole.PLAYER) return;
         if (status != RoomStatus.PLAYING) return;
         if (session == player1) {
@@ -321,10 +299,6 @@ public class GameRoom {
         }
     }
 
-    /**
-     * Removes a client from the room. Returns true if the room is now completely empty
-     * of human players and spectators and can be cleaned up.
-     */
     public boolean leave(ClientSession session) {
         boolean isEmpty;
         synchronized (lock) {
@@ -342,7 +316,6 @@ public class GameRoom {
             if (wasP1 || wasP2) {
                 String leaverName = session.getUsername();
                 if (status == RoomStatus.PLAYING && engine != null) {
-                    // Award technical victory to the remaining player while still recording both user IDs in DB
                     int winnerSlot = wasP1 ? 1 : 0;
                     finishMatchLocked(winnerSlot, "Соперник (" + leaverName + ") покинул матч.");
                     if (wasP1) {
@@ -412,20 +385,20 @@ public class GameRoom {
             specNames.add(s.getUsername());
         }
         String p1Name = player1 != null ? player1.getUsername() : "";
-        String p2Name = mode == GameMode.PVE ? BOT_NAME : (player2 != null ? player2.getUsername() : "");
+        String p2Name = player2 != null ? player2.getUsername() : "";
 
         if (player1 != null) {
-            RoomStateData state = new RoomStateData(roomId, roomName, mode, status,
+            RoomStateData state = new RoomStateData(roomId, roomName, status,
                     RoomRole.PLAYER, 0, roundsToWin, p1Name, player1Ready, p2Name, player2Ready, specNames);
             player1.sendTcp(MsgType.ROOM_STATE_PUSH, ProtocolCodec.encodeRoomStatePush(state));
         }
         if (player2 != null) {
-            RoomStateData state = new RoomStateData(roomId, roomName, mode, status,
+            RoomStateData state = new RoomStateData(roomId, roomName, status,
                     RoomRole.PLAYER, 1, roundsToWin, p1Name, player1Ready, p2Name, player2Ready, specNames);
             player2.sendTcp(MsgType.ROOM_STATE_PUSH, ProtocolCodec.encodeRoomStatePush(state));
         }
         for (ClientSession spec : spectators) {
-            RoomStateData state = new RoomStateData(roomId, roomName, mode, status,
+            RoomStateData state = new RoomStateData(roomId, roomName, status,
                     RoomRole.SPECTATOR, -1, roundsToWin, p1Name, player1Ready, p2Name, player2Ready, specNames);
             spec.sendTcp(MsgType.ROOM_STATE_PUSH, ProtocolCodec.encodeRoomStatePush(state));
         }
@@ -433,7 +406,7 @@ public class GameRoom {
 
     private ProtocolCodec.MatchStartMsg buildMatchStartMsgLocked() {
         String p1Name = player1 != null ? player1.getUsername() : "Игрок 1";
-        String p2Name = mode == GameMode.PVE ? BOT_NAME : (player2 != null ? player2.getUsername() : "Игрок 2");
+        String p2Name = player2 != null ? player2.getUsername() : "Игрок 2";
         return new ProtocolCodec.MatchStartMsg(
                 roomId, Constants.MAP_WIDTH, Constants.MAP_HEIGHT,
                 roundsToWin, engine != null ? engine.getCurrentRound() : 1,
@@ -443,7 +416,7 @@ public class GameRoom {
 
     private String slotNameLocked(int slot) {
         if (slot == 0) return player1 != null ? player1.getUsername() : "Игрок 1";
-        if (slot == 1) return mode == GameMode.PVE ? BOT_NAME : (player2 != null ? player2.getUsername() : "Игрок 2");
+        if (slot == 1) return player2 != null ? player2.getUsername() : "Игрок 2";
         return "Ничья";
     }
 

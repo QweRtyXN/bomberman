@@ -348,12 +348,10 @@ public class GamePanel extends JPanel {
         this.p2Name = state.player2Name().isEmpty() ? "Ожидание" : state.player2Name();
 
         boolean isSpec = state.yourRole() == RoomRole.SPECTATOR;
-        String modeText = state.mode() == GameMode.PVE ? "PvE vs Bot" : "1v1 PvP";
-        String badge = state.mode() == GameMode.PVE ? "PVE BOT • 30 HZ" : "1v1 PVP • 30 HZ";
-        canvas.setViewerInfo(isSpec, state.yourSlot(), badge);
+        canvas.setViewerInfo(isSpec, state.yourSlot(), "1v1 PVP • 30 HZ");
 
         roomInfoLabel.setText(String.format("КОМНАТА #%d «%s»", state.roomId(), state.roomName().toUpperCase()));
-        modeInfoLabel.setText("Режим: " + modeText);
+        modeInfoLabel.setText("Режим: 1v1 PvP");
         spectatorsLabel.setText("Зрители (" + state.spectators().size() + "): "
                 + (state.spectators().isEmpty() ? "нет" : String.join(", ", state.spectators())));
 

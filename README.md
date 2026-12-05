@@ -1,6 +1,6 @@
-# Bomberman Network (1v1 PvP & PvE)
+# Bomberman Network (1v1 PvP)
 
-Кроссплатформенная сетевая аркадная игра **Bomberman** (Windows + macOS), разработанная на **Java 17+** исключительно на базовых сокетах (`java.net.ServerSocket`, `java.net.Socket`, `java.net.DatagramSocket`) по архитектуре **выделенный авторитарный сервер + «глупые» 2D-клиенты**.
+Кроссплатформенная сетевая аркадная игра **Bomberman (1v1)** (Windows + macOS), разработанная на **Java 17+** исключительно на базовых сокетах (`java.net.ServerSocket`, `java.net.Socket`, `java.net.DatagramSocket`) по архитектуре **выделенный авторитарный сервер + «глупые» 2D-клиенты**.
 
 ---
 
@@ -8,10 +8,9 @@
 
 ### Базовые требования (20 баллов)
 - **Собственный бинарный протокол `BMBP v1.0`** — 12-байтовый Big-Endian заголовок, явный TCP-фрейминг (`PayloadLen`), порядковые номера `SeqNum`, 100% соответствие коду и спецификации ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
-- **Полная серверная логика Bomberman:** лабиринт `13×11` из неразрушаемых (`SOLID`) и разрушаемых (`SOFT`) блоков, безопасные L-зоны старта, движение по X/Y с `Corner Assist`, правило выхода со своей бомбы, серверный обратный отсчёт таймеров (`2500 мс`), крестовой взрыв с остановкой о стены/кирпичи, **цепная детонация бомб**, выпадение бонусов (`+B`, `+R`, `+S`), режим `Sudden Death`, раунды (Best of N) и ничьи.
-- **Два режима игры:** дуэль **1v1 PvP** (игрок против игрока) и **PvE** (игрок против серверного ИИ-бота с BFS-поиском пути и картой опасностей).
-- **Одновременное ведение нескольких игр:** `RoomManager` запускает независимые комнаты (`GameRoom`) параллельно на сервере (тик `30 Гц`).
-- **2D GUI на примитивах (Java Swing):** единый тёмный интерфейс для Windows и macOS (отрисовка только примитивами `Graphics2D`: прямоугольники, круги, линии).
+- **Полная серверная логика Bomberman (1v1):** лабиринт `13×11` из неразрушаемых (`SOLID`) и разрушаемых (`SOFT`) блоков, безопасные L-зоны старта, движение по X/Y с `Corner Assist`, правило выхода со своей бомбы, серверный обратный отсчёт таймеров (`2500 мс`), крестовой взрыв с остановкой о стены/ящики, **цепная детонация бомб**, выпадение бонусов (`+B`, `+R`, `+S`), режим `Sudden Death`, раунды (Best of N) и ничьи.
+- **Одновременное ведение нескольких игр:** `RoomManager` запускает независимые 1v1-комнаты (`GameRoom`) параллельно на сервере (тик `30 Гц`).
+- **Пиксельный 2D GUI на примитивах (Java Swing):** единый обсидианово-золотой интерфейс для Windows и macOS, `24×24` процедурные пиксельные спрайты на `fillRect` и встроенные кириллические шрифты (`Press Start 2P` + `IBM Plex Mono Bold`).
 - **Top-Scores:** персистентная таблица лидеров в **SQLite** (`bomberman.db`).
 - **Полная документация:** [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
@@ -33,7 +32,7 @@
 
 ### Windows (PowerShell)
 ```powershell
-# 1. Сборка и запуск всех автотестов (248 проверок)
+# 1. Сборка и запуск всех автотестов
 powershell -ExecutionPolicy Bypass -File .\scripts\run-tests.ps1
 
 # 2. Запуск сервера (терминал 1)
@@ -77,12 +76,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-client.ps1
 ├── scripts/                 # Кроссплатформенные скрипты (.ps1 и .sh)
 ├── src/main/java/com/bomberman/
 │   ├── shared/              # Общие модели, константы, бинарный кодек и Socket I/O
-│   ├── server/              # Сервер, TCP/UDP/Broadcast циклы, движок, бот, БД
-│   └── client/              # Сетевой клиент и Swing 2D GUI
+│   ├── server/              # Сервер, TCP/UDP/Broadcast циклы, движок 1v1, комнаты, БД
+│   └── client/              # Сетевой клиент и пиксельный Swing 2D GUI
 ├── src/test/java/com/bomberman/
 │   ├── ProtocolTest.java    # Тесты Big-Endian, склейки/фрагментации TCP, MTU
-│   ├── GameEngineTest.java  # Тесты физики, креста взрыва, цепной реакции, бота
+│   ├── GameEngineTest.java  # Тесты физики, креста взрыва, цепной реакции, ничьей
 │   ├── StorageCryptoTest.java # Тесты PBKDF2, AES-256-GCM в SQLite, Top-Scores
-│   └── NetworkIntegrationTest.java # Живой E2E тест (TCP+UDP, 2 комнаты, Spectator, Chat)
+│   └── NetworkIntegrationTest.java # Живой E2E тест (TCP+UDP, 2 комнаты 1v1, Spectator, Chat)
 └── pom.xml
 ```

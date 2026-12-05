@@ -4,7 +4,6 @@ import com.bomberman.server.game.GameRoom;
 import com.bomberman.server.network.ClientSession;
 import com.bomberman.server.network.UdpServerLoop;
 import com.bomberman.server.storage.DatabaseManager;
-import com.bomberman.shared.model.GameMode;
 import com.bomberman.shared.model.RoomInfo;
 import com.bomberman.shared.model.RoomRole;
 
@@ -42,7 +41,7 @@ public class RoomManager {
         );
     }
 
-    public GameRoom createRoom(ClientSession creator, String roomName, GameMode mode,
+    public GameRoom createRoom(ClientSession creator, String roomName,
                                int roundsToWin, int softBlockPercent) {
         leaveCurrentRoom(creator);
         int id = nextRoomId.getAndIncrement();
@@ -54,7 +53,7 @@ public class RoomManager {
         }
 
         GameRoom room = new GameRoom(
-                id, safeName, mode, roundsToWin, softBlockPercent,
+                id, safeName, roundsToWin, softBlockPercent,
                 db, achievementService, udpLoop, onRoomListChanged
         );
         rooms.put(id, room);

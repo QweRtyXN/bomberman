@@ -18,9 +18,9 @@ import static com.bomberman.TestRunner.*;
 /**
  * End-to-end live raw-socket integration test exercising:
  * - UDP Broadcast LAN Discovery
- * - Parallel TCP + UDP (Alice Hybrid UDP, Bob TCP-Only in the same room)
+ * - Parallel TCP + UDP (Alice Hybrid UDP, Bob TCP-Only in the same 1v1 room)
  * - Spectator Mode (Charlie watching Room #1)
- * - Multiple simultaneous matches (Room #1 PvP + Room #2 PvE vs ServerBot)
+ * - Multiple simultaneous 1v1 matches (Room #1: Alice vs Bob + Room #2: Dave vs Eve)
  * - Global & Room Chat
  * - Achievements & Top-Scores persistence
  */
@@ -80,7 +80,8 @@ public final class NetworkIntegrationTest {
         TestClientBox alice = new TestClientBox();
         TestClientBox bob = new TestClientBox();
         TestClientBox spectator = new TestClientBox();
-        TestClientBox pvePlayer = new TestClientBox();
+        TestClientBox dave = new TestClientBox();
+        TestClientBox eve = new TestClientBox();
 
         try {
             int tcpPort = server.getActualTcpPort();
@@ -92,66 +93,76 @@ public final class NetworkIntegrationTest {
             assertEquals("TestArena", discovered.get(0).serverName(), "Discovered server name");
             assertEquals(tcpPort, discovered.get(0).tcpPort(), "Discovered TCP port");
 
-            // 2. Connect clients: Alice=HYBRID_UDP, Bob=TCP_ONLY, Spectator=HYBRID_UDP, PvE=HYBRID_UDP
+            // 2. Connect 5 clients across Hybrid UDP and TCP-Only modes
             alice.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
             bob.client.connect("127.0.0.1", tcpPort, TransportMode.TCP_ONLY);
             spectator.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
-            pvePlayer.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
+            dave.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
+            eve.client.connect("127.0.0.1", tcpPort, TransportMode.HYBRID_UDP);
 
             assertTrue(alice.connected.await(3, TimeUnit.SECONDS), "Alice TCP connected");
             assertTrue(alice.udpBound.await(3, TimeUnit.SECONDS), "Alice UDP bound");
             assertTrue(bob.connected.await(3, TimeUnit.SECONDS), "Bob TCP connected");
             assertTrue(spectator.connected.await(3, TimeUnit.SECONDS), "Spectator connected");
             assertTrue(spectator.udpBound.await(3, TimeUnit.SECONDS), "Spectator UDP bound");
-            assertTrue(pvePlayer.connected.await(3, TimeUnit.SECONDS), "PvE player connected");
-            assertTrue(pvePlayer.udpBound.await(3, TimeUnit.SECONDS), "PvE player UDP bound");
+            assertTrue(dave.connected.await(3, TimeUnit.SECONDS), "Dave connected");
+            assertTrue(dave.udpBound.await(3, TimeUnit.SECONDS), "Dave UDP bound");
+            assertTrue(eve.connected.await(3, TimeUnit.SECONDS), "Eve connected");
+            assertTrue(eve.udpBound.await(3, TimeUnit.SECONDS), "Eve UDP bound");
 
-            // 3. Register all 4 accounts
+            // 3. Register all 5 accounts
             alice.client.register("Alice", "pass123", "alice@test.local");
             bob.client.register("Bob", "pass123", "bob@test.local");
             spectator.client.register("Charlie", "pass123", "charlie@test.local");
-            pvePlayer.client.register("Dave", "pass123", "dave@test.local");
+            dave.client.register("Dave", "pass123", "dave@test.local");
+            eve.client.register("Eve", "pass123", "eve@test.local");
 
             assertTrue(alice.authDone.await(3, TimeUnit.SECONDS) && alice.auth.get().success(), "Alice auth");
             assertTrue(bob.authDone.await(3, TimeUnit.SECONDS) && bob.auth.get().success(), "Bob auth");
             assertTrue(spectator.authDone.await(3, TimeUnit.SECONDS) && spectator.auth.get().success(), "Charlie auth");
-            assertTrue(pvePlayer.authDone.await(3, TimeUnit.SECONDS) && pvePlayer.auth.get().success(), "Dave auth");
+            assertTrue(dave.authDone.await(3, TimeUnit.SECONDS) && dave.auth.get().success(), "Dave auth");
+            assertTrue(eve.authDone.await(3, TimeUnit.SECONDS) && eve.auth.get().success(), "Eve auth");
 
-            // 4. Create Room #1 (PvP) and Room #2 (PvE) simultaneously!
-            alice.client.createRoom("PvP Room", GameMode.PVP, 1, 50);
+            // 4. Create Room #1 (Alice vs Bob + Charlie spectator) and Room #2 (Dave vs Eve) simultaneously!
+            alice.client.createRoom("Arena 1", 1, 50);
             assertTrue(alice.joinedRoom.await(3, TimeUnit.SECONDS), "Alice created Room #1");
-            int pvpRoomId = alice.roomState.get().roomId();
+            int room1Id = alice.roomState.get().roomId();
 
-            bob.client.joinRoom(pvpRoomId, RoomRole.PLAYER);
+            bob.client.joinRoom(room1Id, RoomRole.PLAYER);
             assertTrue(bob.joinedRoom.await(3, TimeUnit.SECONDS), "Bob joined Room #1");
 
-            spectator.client.joinRoom(pvpRoomId, RoomRole.SPECTATOR);
+            spectator.client.joinRoom(room1Id, RoomRole.SPECTATOR);
             assertTrue(spectator.joinedRoom.await(3, TimeUnit.SECONDS), "Charlie joined Room #1 as Spectator");
             assertEquals(RoomRole.SPECTATOR, spectator.roomState.get().yourRole(), "Charlie role is SPECTATOR");
 
-            pvePlayer.client.createRoom("PvE Arena", GameMode.PVE, 1, 50);
-            assertTrue(pvePlayer.joinedRoom.await(3, TimeUnit.SECONDS), "Dave created Room #2 (PvE)");
-            int pveRoomId = pvePlayer.roomState.get().roomId();
-            assertTrue(pvpRoomId != pveRoomId, "Two distinct rooms active simultaneously");
+            dave.client.createRoom("Arena 2", 1, 50);
+            assertTrue(dave.joinedRoom.await(3, TimeUnit.SECONDS), "Dave created Room #2");
+            int room2Id = dave.roomState.get().roomId();
+            assertTrue(room1Id != room2Id, "Two distinct 1v1 rooms active simultaneously");
 
-            // 5. Start BOTH matches concurrently
+            eve.client.joinRoom(room2Id, RoomRole.PLAYER);
+            assertTrue(eve.joinedRoom.await(3, TimeUnit.SECONDS), "Eve joined Room #2");
+
+            // 5. Start BOTH 1v1 matches concurrently
             alice.client.setReady(true);
             bob.client.setReady(true);
-            pvePlayer.client.setReady(true);
+            dave.client.setReady(true);
+            eve.client.setReady(true);
 
-            // Send inputs: Alice via UDP, Bob via TCP, Spectator input (must be ignored!), Dave via UDP
             for (int i = 0; i < 6; i++) {
-                alice.client.sendPlayerInput(pvpRoomId, InputMask.RIGHT);
-                bob.client.sendPlayerInput(pvpRoomId, InputMask.LEFT);
-                spectator.client.sendPlayerInput(pvpRoomId, InputMask.BOMB);
-                pvePlayer.client.sendPlayerInput(pveRoomId, InputMask.DOWN);
+                alice.client.sendPlayerInput(room1Id, InputMask.RIGHT);
+                bob.client.sendPlayerInput(room1Id, InputMask.LEFT);
+                spectator.client.sendPlayerInput(room1Id, InputMask.BOMB);
+                dave.client.sendPlayerInput(room2Id, InputMask.DOWN);
+                eve.client.sendPlayerInput(room2Id, InputMask.UP);
                 Thread.sleep(35);
             }
 
             assertTrue(alice.snapshotReceived.await(3, TimeUnit.SECONDS), "Alice received snapshots");
             assertTrue(bob.snapshotReceived.await(3, TimeUnit.SECONDS), "Bob received snapshots");
             assertTrue(spectator.snapshotReceived.await(3, TimeUnit.SECONDS), "Spectator received live snapshots");
-            assertTrue(pvePlayer.snapshotReceived.await(3, TimeUnit.SECONDS), "PvE room received live snapshots");
+            assertTrue(dave.snapshotReceived.await(3, TimeUnit.SECONDS), "Room #2 Dave received live snapshots");
+            assertTrue(eve.snapshotReceived.await(3, TimeUnit.SECONDS), "Room #2 Eve received live snapshots");
 
             // Verify parallel TCP & UDP transport actually routed differently!
             assertTrue(alice.client.getStats().udpReceived.get() > 0, "Alice received game frames via UDP");
@@ -171,10 +182,10 @@ public final class NetworkIntegrationTest {
             assertTrue(spectator.unlockedAchs.stream().anyMatch(a -> a.code().equals("SPECTATOR_FAN")),
                     "SPECTATOR_FAN achievement unlocked");
 
-            pvePlayer.client.sendChat(ChatChannel.GLOBAL, "Всем привет в лобби!");
+            dave.client.sendChat(ChatChannel.GLOBAL, "Всем привет в лобби!");
             assertTrue(alice.globalChatReceived.await(3, TimeUnit.SECONDS), "Global chat broadcast delivered");
 
-            // 7. End PvP match via Bob leaving -> Alice wins & Top-Scores updated!
+            // 7. End Room #1 via Bob leaving -> Alice wins & Top-Scores updated!
             bob.client.leaveRoom();
             assertTrue(alice.matchEnded.await(3, TimeUnit.SECONDS), "Alice received MATCH_END on forfeit");
 
@@ -186,7 +197,8 @@ public final class NetworkIntegrationTest {
             alice.client.disconnect("test end");
             bob.client.disconnect("test end");
             spectator.client.disconnect("test end");
-            pvePlayer.client.disconnect("test end");
+            dave.client.disconnect("test end");
+            eve.client.disconnect("test end");
             server.stop();
             Files.deleteIfExists(dbPath);
             Files.deleteIfExists(Path.of(dbPath + "-wal"));

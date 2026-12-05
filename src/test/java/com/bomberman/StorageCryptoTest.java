@@ -5,7 +5,6 @@ import com.bomberman.server.storage.CryptoUtil;
 import com.bomberman.server.storage.DatabaseManager;
 import com.bomberman.shared.model.AchievementInfo;
 import com.bomberman.shared.model.AuthResult;
-import com.bomberman.shared.model.GameMode;
 import com.bomberman.shared.model.ScoreEntry;
 
 import java.nio.charset.StandardCharsets;
@@ -72,7 +71,7 @@ public final class StorageCryptoTest {
 
             // Register Bob & record matches -> verify Top-Scores ordering
             AuthResult bob = db.registerUser("Bob", "pass1234", "bob@example.com");
-            db.recordMatch("Arena 1", GameMode.PVP, reg.userId(), bob.userId(), bob.userId(),
+            db.recordMatch("Arena 1", reg.userId(), bob.userId(), bob.userId(),
                     150, 420, 5, 12, 4, 8, false);
 
             List<ScoreEntry> top = db.getTopScores(10);
@@ -83,12 +82,12 @@ public final class StorageCryptoTest {
 
             // Achievements persistence & idempotency
             AchievementService achSvc = new AchievementService(db);
-            List<AchievementInfo> unlocked = achSvc.evaluateAfterMatch(bob.userId(), true, 0, 2, GameMode.PVP);
+            List<AchievementInfo> unlocked = achSvc.evaluateAfterMatch(bob.userId(), true, 0, 2);
             assertTrue(unlocked.stream().anyMatch(a -> a.code().equals("FIRST_BLOOD")), "FIRST_BLOOD unlocked");
             assertTrue(unlocked.stream().anyMatch(a -> a.code().equals("FLAWLESS")), "FLAWLESS unlocked");
 
             // Re-evaluating does not double-emit already unlocked achievements
-            List<AchievementInfo> second = achSvc.evaluateAfterMatch(bob.userId(), true, 0, 2, GameMode.PVP);
+            List<AchievementInfo> second = achSvc.evaluateAfterMatch(bob.userId(), true, 0, 2);
             assertEquals(0, second.size(), "Already unlocked achievements not emitted twice");
         } finally {
             Files.deleteIfExists(dbPath);

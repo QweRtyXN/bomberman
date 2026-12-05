@@ -225,7 +225,7 @@ public class BombermanServer {
             case ROOM_CREATE_REQ -> {
                 if (!requireAuth(session)) return;
                 ProtocolCodec.RoomCreateReqMsg req = ProtocolCodec.decodeRoomCreateReq(payload);
-                roomManager.createRoom(session, req.roomName(), req.mode(), req.roundsToWin(), req.softBlockPercent());
+                roomManager.createRoom(session, req.roomName(), req.roundsToWin(), req.softBlockPercent());
             }
             case ROOM_JOIN_REQ -> {
                 if (!requireAuth(session)) return;

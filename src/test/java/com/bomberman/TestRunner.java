@@ -34,9 +34,9 @@ public final class TestRunner {
         System.out.println("=== Running Bomberman Automated Test Suite ===");
 
         runSuite("ProtocolTest (BMBP framing, Big-Endian, MTU, codecs)", ProtocolTest::runAll);
-        runSuite("GameEngineTest (physics, bombs, cross blast, chain reaction, bot)", GameEngineTest::runAll);
+        runSuite("GameEngineTest (physics, bombs, cross blast, chain reaction, draw)", GameEngineTest::runAll);
         runSuite("StorageCryptoTest (PBKDF2, AES-256-GCM SQLite, Top-Scores, Achievements)", StorageCryptoTest::runAll);
-        runSuite("NetworkIntegrationTest (Live TCP+UDP, Broadcast, Multi-Room, Spectator, Chat)", NetworkIntegrationTest::runAll);
+        runSuite("NetworkIntegrationTest (Live TCP+UDP, Broadcast, Multi-Room 1v1, Spectator, Chat)", NetworkIntegrationTest::runAll);
 
         System.out.println("=== ALL SUITES PASSED (" + assertions + " assertions) ===");
     }
