@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -53,14 +55,22 @@ public class BombermanServer {
     private RoomManager roomManager;
     private ChatService chatService;
     private ExecutorService clientReaderPool;
+    private ScheduledExecutorService sessionWatchdog;
     private Thread acceptThread;
+    private final long sessionIdleTimeoutMs;
 
     public BombermanServer(String serverName, int tcpPort, int udpPort, int discoveryPort,
                            Path dbPath, Path keyPath) {
+        this(serverName, tcpPort, udpPort, discoveryPort, dbPath, keyPath, Constants.SESSION_IDLE_TIMEOUT_MS);
+    }
+
+    public BombermanServer(String serverName, int tcpPort, int udpPort, int discoveryPort,
+                           Path dbPath, Path keyPath, long sessionIdleTimeoutMs) {
         this.serverName = serverName;
         this.tcpPort = tcpPort;
         this.udpPort = udpPort;
         this.discoveryPort = discoveryPort;
+        this.sessionIdleTimeoutMs = Math.max(5_000L, sessionIdleTimeoutMs);
         this.db = new DatabaseManager(dbPath, keyPath);
         this.authService = new AuthService(db);
         this.achievementService = new AchievementService(db);
@@ -102,6 +112,13 @@ public class BombermanServer {
             return t;
         });
 
+        sessionWatchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "session-idle-watchdog");
+            t.setDaemon(true);
+            return t;
+        });
+        sessionWatchdog.scheduleAtFixedRate(this::evictIdleSessions, 5, 5, TimeUnit.SECONDS);
+
         acceptThread = new Thread(this::acceptLoop, "tcp-accept-loop");
         acceptThread.setDaemon(false);
         acceptThread.start();
@@ -121,6 +138,22 @@ public class BombermanServer {
 
     public int getActualDiscoveryPort() {
         return discoveryLoop != null ? discoveryLoop.getLocalPort() : -1;
+    }
+
+    public int getSessionCount() {
+        return sessions.size();
+    }
+
+    private void evictIdleSessions() {
+        if (!running.get()) return;
+        long now = System.currentTimeMillis();
+        for (ClientSession s : sessions.values()) {
+            if (!s.isClosed() && (now - s.getLastActivityMs()) > sessionIdleTimeoutMs) {
+                System.out.println("[WATCHDOG] Evicting idle session #" + s.getSessionId()
+                        + " (" + s.getRemoteAddressString() + ")");
+                disconnectSession(s);
+            }
+        }
     }
 
     private void acceptLoop() {
@@ -166,6 +199,7 @@ public class BombermanServer {
     }
 
     private void handleTcpPacket(ClientSession session, Packet packet) {
+        session.touchActivity();
         MsgType type = packet.header().msgType();
         byte[] payload = packet.payload();
 
@@ -280,6 +314,7 @@ public class BombermanServer {
                 boolean accepted = session != null && !session.isClosed() && session.getUdpToken() == bind.udpToken();
                 if (accepted) {
                     session.setUdpEndpoint(sender);
+                    session.touchActivity();
                     System.out.println("[UDP] Bound session #" + session.getSessionId() + " to " + sender);
                 }
                 Packet ack = Packet.create(MsgType.UDP_BIND_ACK, PacketFlags.UDP,
@@ -304,6 +339,7 @@ public class BombermanServer {
                 if (!session.acceptUdpSeq(packet.header().seqNum())) {
                     return; // Drop out-of-order or duplicate datagram
                 }
+                session.touchActivity();
                 roomManager.handleInput(session, input.roomId(), input.inputMask());
             }
             default -> {
@@ -355,6 +391,7 @@ public class BombermanServer {
         }
         sessions.clear();
         activeUsersById.clear();
+        if (sessionWatchdog != null) sessionWatchdog.shutdownNow();
         if (roomManager != null) roomManager.shutdown();
         if (discoveryLoop != null) discoveryLoop.stop();
         if (udpServerLoop != null) udpServerLoop.stop();

@@ -31,6 +31,7 @@ public class ClientSession {
     private final AtomicLong tcpOutSeq = new AtomicLong(0);
     private final AtomicLong udpOutSeq = new AtomicLong(0);
     private final AtomicLong lastUdpInSeq = new AtomicLong(0);
+    private final AtomicLong lastActivityMs = new AtomicLong(System.currentTimeMillis());
 
     private volatile TransportMode transportMode = TransportMode.HYBRID_UDP;
     private volatile InetSocketAddress udpEndpoint;
@@ -57,6 +58,13 @@ public class ClientSession {
     public Socket getTcpSocket() { return tcpSocket; }
     public InputStream getInputStream() { return in; }
     public boolean isClosed() { return closed.get(); }
+    public long getLastActivityMs() { return lastActivityMs.get(); }
+    public void touchActivity() { lastActivityMs.set(System.currentTimeMillis()); }
+    public String getRemoteAddressString() {
+        return tcpSocket.getRemoteSocketAddress() != null
+                ? tcpSocket.getRemoteSocketAddress().toString()
+                : "unknown";
+    }
 
     public TransportMode getTransportMode() { return transportMode; }
     public void setTransportMode(TransportMode mode) { this.transportMode = mode; }

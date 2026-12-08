@@ -17,6 +17,10 @@ public final class Constants {
     public static final int MAX_UDP_PACKET_SIZE = 1200; // Safely below Ethernet MTU (1500)
     public static final int UDP_RECEIVE_BUFFER_SIZE = 4096;
 
+    // Server safety limits
+    public static final long SESSION_IDLE_TIMEOUT_MS = 60_000L;
+    public static final int MAX_ACTIVE_ROOMS = 50;
+
     // Arena dimensions (classic odd Bomberman grid)
     public static final int MAP_WIDTH = 13;
     public static final int MAP_HEIGHT = 11;
