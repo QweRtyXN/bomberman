@@ -9,9 +9,10 @@ import java.sql.*;
 import java.util.*;
 
 /**
- * SQLite persistence layer for users (salted PBKDF2 password hashes + AES-256-GCM encrypted email),
- * top scores, match history, and achievements. All SQL statements are strictly parameterized.
- */
+     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
+     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
+     */
+
 public class DatabaseManager implements AutoCloseable {
     private final String jdbcUrl;
     private final SecretKey aesKey;
