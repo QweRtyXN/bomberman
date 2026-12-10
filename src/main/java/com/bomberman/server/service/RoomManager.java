@@ -4,6 +4,7 @@ import com.bomberman.server.game.GameRoom;
 import com.bomberman.server.network.ClientSession;
 import com.bomberman.server.network.UdpServerLoop;
 import com.bomberman.server.storage.DatabaseManager;
+import com.bomberman.shared.Constants;
 import com.bomberman.shared.model.RoomInfo;
 import com.bomberman.shared.model.RoomRole;
 
@@ -44,13 +45,11 @@ public class RoomManager {
     public GameRoom createRoom(ClientSession creator, String roomName,
                                int roundsToWin, int softBlockPercent) {
         leaveCurrentRoom(creator);
-        int id = nextRoomId.getAndIncrement();
-        String safeName = (roomName == null || roomName.isBlank())
-                ? "Комната #" + id
-                : roomName.trim();
-        if (safeName.length() > 32) {
-            safeName = safeName.substring(0, 32);
+        if (rooms.size() >= Constants.MAX_ACTIVE_ROOMS) {
+            return null;
         }
+        int id = nextRoomId.getAndIncrement();
+        String safeName = sanitizeRoomName(roomName, id);
 
         GameRoom room = new GameRoom(
                 id, safeName, roundsToWin, softBlockPercent,
@@ -60,6 +59,17 @@ public class RoomManager {
         room.join(creator, RoomRole.PLAYER);
         onRoomListChanged.run();
         return room;
+    }
+
+    public static String sanitizeRoomName(String rawName, int fallbackId) {
+        if (rawName == null) {
+            return "Комната #" + fallbackId;
+        }
+        String cleaned = rawName.replaceAll("\\p{Cntrl}", " ").replaceAll("\\s+", " ").trim();
+        if (cleaned.isEmpty()) {
+            return "Комната #" + fallbackId;
+        }
+        return cleaned.length() > 32 ? cleaned.substring(0, 32).trim() : cleaned;
     }
 
     public String joinRoom(ClientSession session, int roomId, RoomRole role) {

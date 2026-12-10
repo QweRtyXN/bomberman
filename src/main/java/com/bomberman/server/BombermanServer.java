@@ -259,7 +259,10 @@ public class BombermanServer {
             case ROOM_CREATE_REQ -> {
                 if (!requireAuth(session)) return;
                 ProtocolCodec.RoomCreateReqMsg req = ProtocolCodec.decodeRoomCreateReq(payload);
-                roomManager.createRoom(session, req.roomName(), req.roundsToWin(), req.softBlockPercent());
+                if (roomManager.createRoom(session, req.roomName(), req.roundsToWin(), req.softBlockPercent()) == null) {
+                    session.sendTcp(MsgType.ERROR, ProtocolCodec.encodeError(
+                            Constants.ERR_ROOM, "Достигнут лимит активных комнат на сервере."));
+                }
             }
             case ROOM_JOIN_REQ -> {
                 if (!requireAuth(session)) return;
@@ -289,7 +292,8 @@ public class BombermanServer {
                 chatService.handleChat(session, chat.channel(), chat.text(), sessions.values());
             }
             case TOP_SCORES_REQ -> {
-                int limit = ProtocolCodec.decodeTopScoresReq(payload);
+                int rawLimit = ProtocolCodec.decodeTopScoresReq(payload);
+                int limit = Math.max(1, Math.min(100, rawLimit));
                 List<ScoreEntry> scores = db.getTopScores(limit);
                 session.sendTcp(MsgType.TOP_SCORES_RESP, ProtocolCodec.encodeTopScoresResp(scores));
             }

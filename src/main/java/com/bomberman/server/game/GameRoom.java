@@ -91,6 +91,9 @@ public class GameRoom {
             }
 
             // Joining as PLAYER
+            if (session == player1 || session == player2) {
+                return null;
+            }
             if (status == RoomStatus.PLAYING) {
                 return "Матч уже идёт. Вы можете подключиться как зритель (Spectator).";
             }
@@ -337,6 +340,9 @@ public class GameRoom {
                         player2Ready = false;
                     }
                     broadcastSystemChatLocked(leaverName + " покинул комнату.");
+                    if (player1 == null && player2 == null && !spectators.isEmpty()) {
+                        broadcastSystemChatLocked("Все игроки покинули комнату. Вы можете вернуться в лобби.");
+                    }
                     broadcastRoomStateLocked();
                 }
             } else {
