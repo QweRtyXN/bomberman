@@ -162,6 +162,14 @@ public class GamePanel extends JPanel {
             canvas.requestFocusInWindow();
         });
         switchBox.add(transportSwitcher);
+        PixelButton helpBtn = Theme.createBlueButton("?");
+        helpBtn.setFont(Theme.FONT_BTN_SM);
+        helpBtn.setToolTipText("Правила и управление");
+        helpBtn.addActionListener(e -> {
+            new HelpDialog(SwingUtilities.getWindowAncestor(this)).setVisible(true);
+            canvas.requestFocusInWindow();
+        });
+        switchBox.add(helpBtn);
         netBar.add(switchBox, BorderLayout.EAST);
 
         northContainer.add(hudBar);

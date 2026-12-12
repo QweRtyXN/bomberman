@@ -591,6 +591,15 @@ public final class PixelSprites {
         return new ImageIcon(img);
     }
 
+    public static ImageIcon createBonusIcon(BonusType type, int scale) {
+        int size = SPRITE_SIZE * scale;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        drawBonus(g2, 0, 0, scale, type);
+        g2.dispose();
+        return new ImageIcon(img);
+    }
+
     public static void drawPixelLed(Graphics2D g2, int x, int y, Color col) {
         g2.setColor(new Color(0x050608));
         g2.fillRect(x - 1, y - 1, 12, 12);

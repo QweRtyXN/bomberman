@@ -86,21 +86,25 @@ public class LobbyPanel extends JPanel {
 
         JPanel topButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
         topButtons.setOpaque(false);
+        PixelButton helpBtn = Theme.createBlueButton("? ПРАВИЛА");
         PixelButton scoresBtn = Theme.createGoldButton("ТОП-ИГРОКИ");
         PixelButton achBtn = Theme.createPurpleButton("АЧИВКИ");
         PixelButton refreshBtn = Theme.createNeutralButton("ОБНОВ.");
         PixelButton logoutBtn = Theme.createRedButton("ВЫХОД");
 
+        helpBtn.setFont(Theme.FONT_BTN_SM);
         scoresBtn.setFont(Theme.FONT_BTN_SM);
         achBtn.setFont(Theme.FONT_BTN_SM);
         refreshBtn.setFont(Theme.FONT_BTN_SM);
         logoutBtn.setFont(Theme.FONT_BTN_SM);
 
+        helpBtn.addActionListener(e -> new HelpDialog(SwingUtilities.getWindowAncestor(this)).setVisible(true));
         scoresBtn.addActionListener(e -> actions.onRequestTopScores());
         achBtn.addActionListener(e -> actions.onRequestAchievements());
         refreshBtn.addActionListener(e -> actions.onRefreshRooms());
         logoutBtn.addActionListener(e -> actions.onLogout());
 
+        topButtons.add(helpBtn);
         topButtons.add(scoresBtn);
         topButtons.add(achBtn);
         topButtons.add(refreshBtn);
