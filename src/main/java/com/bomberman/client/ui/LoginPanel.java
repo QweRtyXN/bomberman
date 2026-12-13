@@ -46,6 +46,10 @@ public class LoginPanel extends JPanel {
         setLayout(new GridBagLayout());
         setBackground(Theme.BG_DARK);
         Theme.styleComboBox(transportBox);
+        hostField.setToolTipText("IP-адрес или домен сервера (локально: 127.0.0.1)");
+        portField.setToolTipText("TCP-порт сервера от 1 до 65535 (по умолчанию: 9000)");
+        transportBox.setToolTipText("Гибрид: TCP (:9000) для управления + UDP (:9001) для игры");
+
 
         PixelPanel card = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
@@ -352,7 +356,7 @@ public class LoginPanel extends JPanel {
             if (p < 1 || p > 65535) throw new NumberFormatException();
             return p;
         } catch (NumberFormatException ex) {
-            setStatus("Некорректный TCP порт.", Theme.ACCENT_RED_HI);
+            setStatus("Некорректный TCP порт. Введите число от 1 до 65535.", Theme.ACCENT_RED_HI);
             return -1;
         }
     }
