@@ -178,6 +178,7 @@ public class MainFrame extends JFrame implements NetworkListener {
             public void windowClosing(WindowEvent e) {
                 toastClearTimer.stop();
                 gamePanel.disposeResources();
+                SoundEffects.shutdown();
                 networkClient.disconnect("Закрытие окна");
             }
         });
@@ -329,6 +330,7 @@ public class MainFrame extends JFrame implements NetworkListener {
 
     @Override
     public void onAchievementUnlocked(AchievementInfo achievement) {
+        SoundEffects.playAchievement();
         SwingUtilities.invokeLater(() -> showToast(
                 "ДОСТИЖЕНИЕ ОТКРЫТО: «" + achievement.title().toUpperCase() + "» — " + achievement.description(),
                 new Color(0x2A1F12), Theme.ACCENT_GOLD, Theme.ACCENT_GOLD_HI

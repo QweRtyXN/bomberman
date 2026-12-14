@@ -47,8 +47,12 @@ public class GamePanel extends JPanel {
     private final JComboBox<String> transportSwitcher = new JComboBox<>(new String[]{
             "TCP + UDP (гибрид)", "Только TCP"
     });
+    private final PixelButton sfxBtn = Theme.createNeutralButton("SFX: ON");
     private boolean suppressTransportEvent = false;
     private volatile Color netLedColor = Theme.ACCENT_GREEN_HI;
+    private int prevBombCount = 0;
+    private int prevFlameCount = 0;
+    private int prevPowerupSum = 0;
 
     private final JLabel roomInfoLabel = Theme.createLabel("КОМНАТА #—", Theme.pixelFont(9.5f), Theme.ACCENT_GOLD);
     private final JLabel modeInfoLabel = Theme.createLabel("Режим: —", Theme.FONT_BODY, Theme.TEXT_PRIMARY);
@@ -162,6 +166,14 @@ public class GamePanel extends JPanel {
             canvas.requestFocusInWindow();
         });
         switchBox.add(transportSwitcher);
+        sfxBtn.setFont(Theme.FONT_BTN_SM);
+        sfxBtn.setToolTipText("Включить/выключить 8-бит звуки");
+        sfxBtn.addActionListener(e -> {
+            boolean on = SoundEffects.toggleEnabled();
+            sfxBtn.setText(on ? "SFX: ON" : "SFX: OFF");
+            canvas.requestFocusInWindow();
+        });
+        switchBox.add(sfxBtn);
         PixelButton helpBtn = Theme.createBlueButton("?");
         helpBtn.setFont(Theme.FONT_BTN_SM);
         helpBtn.setToolTipText("Правила и управление");
@@ -337,6 +349,9 @@ public class GamePanel extends JPanel {
     public void resetForNewRoom() {
         currentRoom = null;
         localReady = false;
+        prevBombCount = 0;
+        prevFlameCount = 0;
+        prevPowerupSum = 0;
         pressedKeys.clear();
         roomChatPane.setText("");
         canvas.setSnapshot(null);
@@ -417,10 +432,36 @@ public class GamePanel extends JPanel {
             p2TitleHud.setText(String.format("P2: %s [%d]", p2Name.toUpperCase(), p2.roundsWon()));
             p2SubHud.setText(String.format("%d PTS • B:%d R:%d S:%d",
                     p2.score(), p2.maxBombs(), p2.blastRadius(), p2.speedLevel()));
+
+            int powerupSum = p1.maxBombs() + p1.blastRadius() + p1.speedLevel()
+                    + p2.maxBombs() + p2.blastRadius() + p2.speedLevel();
+            if (prevPowerupSum > 0 && powerupSum > prevPowerupSum) {
+                SoundEffects.playBonusPickup();
+            }
+            prevPowerupSum = powerupSum;
         }
+
+        int bombCount = snap.bombs().size();
+        int flameCount = snap.flames().size();
+        if (bombCount > prevBombCount) {
+            SoundEffects.playBombPlace();
+        }
+        if (flameCount > prevFlameCount) {
+            SoundEffects.playExplosion();
+        }
+        prevBombCount = bombCount;
+        prevFlameCount = flameCount;
     }
 
     public void onRoundEnd(MatchSummary s) {
+        RoomStateData r = currentRoom;
+        if (r != null && r.yourRole() == RoomRole.PLAYER && s.winnerSlot() >= 0) {
+            if (s.winnerSlot() == r.yourSlot()) {
+                SoundEffects.playRoundWin();
+            } else {
+                SoundEffects.playRoundLoss();
+            }
+        }
         String banner = s.winnerSlot() < 0
                 ? "РАУНД " + s.roundNumber() + ": НИЧЬЯ!"
                 : "РАУНД " + s.roundNumber() + " ВЫИГРАЛ " + s.winnerName().toUpperCase()
