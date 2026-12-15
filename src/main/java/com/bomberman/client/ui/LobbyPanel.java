@@ -31,6 +31,9 @@ public class LobbyPanel extends JPanel {
 
     private final LobbyActions actions;
     private final JLabel userLabel = Theme.createLabel("ИГРОК: —", Theme.pixelFont(10.5f), Theme.TEXT_PRIMARY);
+    private final JLabel roomsTitleLabel =
+            Theme.createLabel("АКТИВНЫЕ ИГРОВЫЕ КОМНАТЫ (0)", Theme.pixelFont(10.5f), Theme.ACCENT_GOLD);
+
     private final JLabel transportLabel = Theme.createLabel("ТРАНСПОРТ: —", Theme.FONT_MONO, Theme.ACCENT_GREEN_HI);
 
     private final DefaultTableModel roomTableModel;
@@ -124,12 +127,20 @@ public class LobbyPanel extends JPanel {
         Theme.styleTable(roomTable);
         roomTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         installRoomTableRenderers();
+        roomTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && roomTable.getSelectedRow() >= 0) {
+                    joinSelected(RoomRole.PLAYER);
+                }
+            }
+        });
+
 
         PixelPanel roomsPanel = new PixelPanel(Theme.BG_PANEL).withGoldCorners();
         roomsPanel.setLayout(new BorderLayout(8, 10));
         roomsPanel.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
-        roomsPanel.add(Theme.createLabel("АКТИВНЫЕ ИГРОВЫЕ КОМНАТЫ", Theme.pixelFont(10.5f), Theme.ACCENT_GOLD),
-                BorderLayout.NORTH);
+        roomsPanel.add(roomsTitleLabel, BorderLayout.NORTH);
         roomsPanel.add(Theme.createPixelScroll(roomTable), BorderLayout.CENTER);
 
         JPanel roomButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
@@ -246,6 +257,7 @@ public class LobbyPanel extends JPanel {
 
     public void updateRoomList(List<RoomInfo> rooms) {
         this.cachedRooms = new ArrayList<>(rooms);
+        roomsTitleLabel.setText("АКТИВНЫЕ ИГРОВЫЕ КОМНАТЫ (" + rooms.size() + ")");
         roomTableModel.setRowCount(0);
         for (RoomInfo r : rooms) {
             String statusStr = switch (r.status()) {
