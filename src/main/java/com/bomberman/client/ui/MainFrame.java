@@ -320,7 +320,8 @@ public class MainFrame extends JFrame implements NetworkListener {
 
     @Override
     public void onTopScores(List<ScoreEntry> scores) {
-        SwingUtilities.invokeLater(() -> new TopScoresDialog(this, scores).setVisible(true));
+        String me = currentUser != null ? currentUser.username() : "";
+        SwingUtilities.invokeLater(() -> new TopScoresDialog(this, scores, me).setVisible(true));
     }
 
     @Override

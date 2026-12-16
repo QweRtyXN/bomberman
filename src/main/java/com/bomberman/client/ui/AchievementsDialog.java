@@ -24,10 +24,47 @@ public class AchievementsDialog extends JDialog {
         root.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 
         long unlockedCount = items.stream().filter(AchievementInfo::unlocked).count();
+        int totalCount = items.size();
+        int pct = totalCount > 0 ? (int) Math.round((unlockedCount * 100.0) / totalCount) : 0;
+
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setOpaque(false);
+
         JLabel title = Theme.createLabel(
-                String.format("ДОСТИЖЕНИЯ: %d / %d", unlockedCount, items.size()),
-                Theme.pixelFont(13f), Theme.ACCENT_PURPLE_HI);
-        root.add(title, BorderLayout.NORTH);
+                String.format("ДОСТИЖЕНИЯ: %d / %d (%d%%)", unlockedCount, totalCount, pct),
+                Theme.pixelFont(12.5f), Theme.ACCENT_PURPLE_HI);
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        header.add(title);
+        header.add(Box.createVerticalStrut(8));
+
+        JPanel progressBar = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                int w = getWidth();
+                int h = getHeight();
+                g2.setColor(Theme.BEVEL_OUTER);
+                g2.fillRect(0, 0, w, h);
+                g2.setColor(Theme.BG_INPUT);
+                g2.fillRect(2, 2, w - 4, h - 4);
+                int fillW = totalCount > 0 ? (int) ((w - 6) * unlockedCount / totalCount) : 0;
+                if (fillW > 0) {
+                    g2.setColor(Theme.ACCENT_GOLD);
+                    g2.fillRect(3, 3, fillW, h - 6);
+                    g2.setColor(Theme.ACCENT_GOLD_HI);
+                    g2.fillRect(3, 3, fillW, 3);
+                }
+                g2.dispose();
+            }
+        };
+        progressBar.setOpaque(false);
+        progressBar.setPreferredSize(new Dimension(640, 14));
+        progressBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 14));
+        progressBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        header.add(progressBar);
+        root.add(header, BorderLayout.NORTH);
 
         DefaultTableModel model = new DefaultTableModel(
                 new Object[]{"СТАТУС", "ДОСТИЖЕНИЕ", "ОПИСАНИЕ", "ПОЛУЧЕНО"}, 0) {
