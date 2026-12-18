@@ -1,11 +1,13 @@
 package com.bomberman;
 
+import com.bomberman.server.service.RoomManager;
 import com.bomberman.shared.Constants;
 import com.bomberman.shared.model.*;
 import com.bomberman.shared.protocol.*;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -16,9 +18,11 @@ public final class ProtocolTest {
 
     public static void runAll() throws Exception {
         testHeaderBigEndianAndValidation();
+        testInvalidHeadersAndTruncatedStreams();
         testTcpFramingFragmentationAndCoalescing();
         testWorldSnapshotRoundTripAndMtuSize();
         testAllProtocolMessagesRoundTrip();
+        testRoomNameSanitization();
     }
 
     private static void testHeaderBigEndianAndValidation() {
@@ -50,6 +54,83 @@ public final class ProtocolTest {
             threw = true;
         }
         assertTrue(threw, "Invalid magic must throw IllegalArgumentException");
+    }
+
+    private static void testInvalidHeadersAndTruncatedStreams() throws IOException {
+        Packet valid = Packet.create(MsgType.PING, PacketFlags.RELIABLE, 7L, ProtocolCodec.encodePing(123456L));
+        byte[] raw = valid.toFrameBytes();
+
+        // Unsupported version must throw
+        byte[] badVer = raw.clone();
+        badVer[2] = 0x09;
+        boolean badVerThrew = false;
+        try {
+            Packet.fromDatagramBytes(badVer, badVer.length);
+        } catch (IllegalArgumentException ex) {
+            badVerThrew = true;
+        }
+        assertTrue(badVerThrew, "Unsupported version must throw");
+
+        // Unknown MsgType opcode must throw
+        byte[] badOp = raw.clone();
+        badOp[3] = (byte) 0xFE;
+        boolean badOpThrew = false;
+        try {
+            Packet.fromDatagramBytes(badOp, badOp.length);
+        } catch (IllegalArgumentException ex) {
+            badOpThrew = true;
+        }
+        assertTrue(badOpThrew, "Unknown MsgType opcode must throw");
+
+        // Truncated datagram shorter than 12-byte header must throw
+        boolean shortDgThrew = false;
+        try {
+            Packet.fromDatagramBytes(new byte[8], 8);
+        } catch (IllegalArgumentException ex) {
+            shortDgThrew = true;
+        }
+        assertTrue(shortDgThrew, "Truncated datagram <12 bytes must throw");
+
+        // Datagram shorter than declared payloadLen must throw
+        boolean shortPayloadThrew = false;
+        try {
+            Packet.fromDatagramBytes(raw, raw.length - 2);
+        } catch (IllegalArgumentException ex) {
+            shortPayloadThrew = true;
+        }
+        assertTrue(shortPayloadThrew, "Truncated datagram payload must throw");
+
+        // TCP stream ending mid-header must throw EOFException
+        boolean midHeaderEof = false;
+        try {
+            TcpSocketIO.readPacket(new ByteArrayInputStream(raw, 0, 5));
+        } catch (EOFException ex) {
+            midHeaderEof = true;
+        }
+        assertTrue(midHeaderEof, "Mid-header EOF must throw EOFException");
+
+        // TCP stream ending mid-payload must throw EOFException
+        boolean midPayloadEof = false;
+        try {
+            TcpSocketIO.readPacket(new ByteArrayInputStream(raw, 0, raw.length - 3));
+        } catch (EOFException ex) {
+            midPayloadEof = true;
+        }
+        assertTrue(midPayloadEof, "Mid-payload EOF must throw EOFException");
+
+        // Clean empty stream returns null
+        assertTrue(TcpSocketIO.readPacket(new ByteArrayInputStream(new byte[0])) == null,
+                "Empty stream must return null cleanly");
+    }
+
+    private static void testRoomNameSanitization() {
+        assertEquals("Комната #5", RoomManager.sanitizeRoomName("   \r\n\t  ", 5),
+                "Blank/control room name falls back to default");
+        assertEquals("Арена 1v1", RoomManager.sanitizeRoomName("  Арена\t\n  1v1  ", 1),
+                "Control chars and repeated spaces collapsed");
+        String longName = "A".repeat(50);
+        assertEquals(32, RoomManager.sanitizeRoomName(longName, 2).length(),
+                "Room name capped at 32 characters");
     }
 
     private static void testTcpFramingFragmentationAndCoalescing() throws IOException {
