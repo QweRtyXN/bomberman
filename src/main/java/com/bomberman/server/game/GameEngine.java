@@ -176,6 +176,13 @@ public class GameEngine {
         this.tiles = Arrays.copyOf(customTiles, customTiles.length);
     }
 
+    /**
+     * Allows deterministic bonus placement for unit testing.
+     */
+    public void spawnBonus(int gx, int gy, BonusType type) {
+        bonuses.add(new ActiveBonus(gx, gy, type));
+    }
+
     private void resetPlayerForRound(EnginePlayer p, float spawnX, float spawnY, int facing) {
         p.x = spawnX;
         p.y = spawnY;
