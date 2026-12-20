@@ -20,6 +20,7 @@ public final class Constants {
     // Server safety limits
     public static final long SESSION_IDLE_TIMEOUT_MS = 60_000L;
     public static final int MAX_ACTIVE_ROOMS = 50;
+    public static final int MAX_CLIENT_CONNECTIONS = 128;
 
     // Arena dimensions (classic odd Bomberman grid)
     public static final int MAP_WIDTH = 13;

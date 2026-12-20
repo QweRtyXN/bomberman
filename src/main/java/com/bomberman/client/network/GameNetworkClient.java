@@ -179,11 +179,7 @@ public class GameNetworkClient {
     private void sendPingSafe() {
         if (!connected.get()) return;
         long now = System.currentTimeMillis();
-        if (transportMode == TransportMode.HYBRID_UDP && stats.udpBound) {
-            sendUdp(MsgType.PING, ProtocolCodec.encodePing(now));
-        } else {
-            sendTcp(MsgType.PING, ProtocolCodec.encodePing(now));
-        }
+        sendTcp(MsgType.PING, ProtocolCodec.encodePing(now));
     }
 
     public void sendTcp(MsgType type, byte[] payload) {
