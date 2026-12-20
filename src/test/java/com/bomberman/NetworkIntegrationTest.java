@@ -3,6 +3,7 @@ package com.bomberman;
 import com.bomberman.client.network.GameNetworkClient;
 import com.bomberman.client.network.NetworkListener;
 import com.bomberman.server.BombermanServer;
+import com.bomberman.shared.Constants;
 import com.bomberman.shared.model.*;
 
 import java.nio.file.Files;
@@ -38,8 +39,10 @@ public final class NetworkIntegrationTest {
         final CountDownLatch topScoresReceived = new CountDownLatch(1);
         final CountDownLatch matchEnded = new CountDownLatch(1);
         final CountDownLatch achReceived = new CountDownLatch(1);
+        final CountDownLatch errorReceived = new CountDownLatch(1);
 
         final AtomicReference<AuthResult> auth = new AtomicReference<>();
+        final AtomicReference<Integer> lastErrorCode = new AtomicReference<>(0);
         final AtomicReference<RoomStateData> roomState = new AtomicReference<>();
         final AtomicReference<WorldSnapshot> lastSnapshot = new AtomicReference<>();
         final List<ChatMessage> chats = new CopyOnWriteArrayList<>();
@@ -67,6 +70,7 @@ public final class NetworkIntegrationTest {
         @Override public void onTopScores(List<ScoreEntry> s) { topScores.set(s); topScoresReceived.countDown(); }
         @Override public void onAchievementUnlocked(AchievementInfo a) { unlockedAchs.add(a); achReceived.countDown(); }
         @Override public void onMatchEnd(MatchSummary s) { matchEnded.countDown(); }
+        @Override public void onError(int code, String message) { lastErrorCode.set(code); errorReceived.countDown(); }
     }
 
     public static void runAll() throws Exception {
@@ -82,6 +86,7 @@ public final class NetworkIntegrationTest {
         TestClientBox spectator = new TestClientBox();
         TestClientBox dave = new TestClientBox();
         TestClientBox eve = new TestClientBox();
+        TestClientBox dupAlice = new TestClientBox();
 
         try {
             int tcpPort = server.getActualTcpPort();
@@ -123,6 +128,13 @@ public final class NetworkIntegrationTest {
             assertTrue(dave.authDone.await(3, TimeUnit.SECONDS) && dave.auth.get().success(), "Dave auth");
             assertTrue(eve.authDone.await(3, TimeUnit.SECONDS) && eve.auth.get().success(), "Eve auth");
 
+            // 3b. Verify duplicate concurrent login for Alice is rejected
+            dupAlice.client.connect("127.0.0.1", tcpPort, TransportMode.TCP_ONLY);
+            assertTrue(dupAlice.connected.await(3, TimeUnit.SECONDS), "DupAlice connected");
+            dupAlice.client.login("Alice", "pass123");
+            assertTrue(dupAlice.authDone.await(3, TimeUnit.SECONDS), "DupAlice auth response");
+            assertTrue(!dupAlice.auth.get().success(), "Duplicate active login must be rejected");
+
             // 4. Create Room #1 (Alice vs Bob + Charlie spectator) and Room #2 (Dave vs Eve) simultaneously!
             alice.client.createRoom("Arena 1", 1, 50);
             assertTrue(alice.joinedRoom.await(3, TimeUnit.SECONDS), "Alice created Room #1");
@@ -130,6 +142,11 @@ public final class NetworkIntegrationTest {
 
             bob.client.joinRoom(room1Id, RoomRole.PLAYER);
             assertTrue(bob.joinedRoom.await(3, TimeUnit.SECONDS), "Bob joined Room #1");
+
+            // Full 1v1 room rejects 3rd PLAYER with ERR_ROOM
+            dave.client.joinRoom(room1Id, RoomRole.PLAYER);
+            assertTrue(dave.errorReceived.await(3, TimeUnit.SECONDS), "Joining full room as PLAYER returns ERROR");
+            assertEquals(Constants.ERR_ROOM, dave.lastErrorCode.get().intValue(), "Full room error code is ERR_ROOM");
 
             spectator.client.joinRoom(room1Id, RoomRole.SPECTATOR);
             assertTrue(spectator.joinedRoom.await(3, TimeUnit.SECONDS), "Charlie joined Room #1 as Spectator");
@@ -172,6 +189,15 @@ public final class NetworkIntegrationTest {
             assertTrue(spectator.client.getStats().udpReceived.get() > 0, "Spectator received live UDP stream");
             assertTrue(alice.lastSnapshot.get().players().get(0).x() > 1.5f, "Alice moved right via UDP input");
             assertTrue(bob.lastSnapshot.get().players().get(1).x() < 11.5f, "Bob moved left via TCP input");
+            assertEquals(0, alice.lastSnapshot.get().bombs().size(),
+                    "Spectator BOMB input must be ignored by authoritative server");
+
+            // 5b. Live mid-match protocol switch: Bob switches from TCP_ONLY to HYBRID_UDP mid-game
+            bob.client.setTransportMode(TransportMode.HYBRID_UDP);
+            assertTrue(bob.udpBound.await(3, TimeUnit.SECONDS), "Bob bound UDP mid-match");
+            Thread.sleep(150);
+            assertTrue(bob.client.getStats().udpReceived.get() > 0,
+                    "Bob started receiving live game snapshots via UDP after mid-match switch");
 
             // 6. Test Room Chat from spectator & Global Chat
             spectator.client.sendChat(ChatChannel.ROOM, "Болею за обоих!");
@@ -199,6 +225,7 @@ public final class NetworkIntegrationTest {
             spectator.client.disconnect("test end");
             dave.client.disconnect("test end");
             eve.client.disconnect("test end");
+            dupAlice.client.disconnect("test end");
             server.stop();
             Files.deleteIfExists(dbPath);
             Files.deleteIfExists(Path.of(dbPath + "-wal"));
