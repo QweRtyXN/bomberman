@@ -31,6 +31,7 @@ public final class TestRunner {
     }
 
     public static void main(String[] args) throws Exception {
+        long startAll = System.currentTimeMillis();
         System.out.println("=== Running Bomberman Automated Test Suite ===");
 
         runSuite("ProtocolTest (BMBP framing, Big-Endian, MTU, codecs)", ProtocolTest::runAll);
@@ -41,7 +42,9 @@ public final class TestRunner {
         runSuite("MapGeneratorTest (50 seeds invariants)", MapGeneratorTest::runAll);
         runSuite("ServiceUnitTest (AuthService, AchievementService)", ServiceUnitTest::runAll);
 
-        System.out.println("=== ALL SUITES PASSED (" + assertions + " assertions) ===");
+        long totalMs = System.currentTimeMillis() - startAll;
+        System.out.println("=== ALL SUITES PASSED (" + assertions + " assertions, " + totalMs + " ms) ===");
+
     }
 
     @FunctionalInterface
@@ -50,10 +53,11 @@ public final class TestRunner {
     }
 
     private static void runSuite(String name, Suite suite) throws Exception {
+        int before = assertions;
         long t0 = System.currentTimeMillis();
         System.out.print("  [RUN ] " + name + " ... ");
         suite.run();
         long dt = System.currentTimeMillis() - t0;
-        System.out.println("OK (" + dt + " ms)");
+        System.out.println("OK (" + (assertions - before) + " checks, " + dt + " ms)");
     }
 }
