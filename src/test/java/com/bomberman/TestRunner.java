@@ -37,6 +37,9 @@ public final class TestRunner {
         runSuite("GameEngineTest (physics, bombs, cross blast, chain reaction, draw)", GameEngineTest::runAll);
         runSuite("StorageCryptoTest (PBKDF2, AES-256-GCM SQLite, Top-Scores, Achievements)", StorageCryptoTest::runAll);
         runSuite("NetworkIntegrationTest (Live TCP+UDP, Broadcast, Multi-Room 1v1, Spectator, Chat)", NetworkIntegrationTest::runAll);
+        runSuite("SharedModelsTest (binary boundaries, enums)", SharedModelsTest::runAll);
+        runSuite("MapGeneratorTest (50 seeds invariants)", MapGeneratorTest::runAll);
+        runSuite("ServiceUnitTest (AuthService, AchievementService)", ServiceUnitTest::runAll);
 
         System.out.println("=== ALL SUITES PASSED (" + assertions + " assertions) ===");
     }

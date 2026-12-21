@@ -1,7 +1,11 @@
 package com.bomberman.shared.protocol;
 
 import com.bomberman.shared.Constants;
-
+/**
+ * 12-байтовый заголовок кадра протокола BMBP v1.0 (сетевой порядок байт Big-Endian):
+ * Magic (2 Б = 0x424D), Version (1 Б), MsgType (1 Б), Flags (2 Б),
+ * PayloadLen (2 Б, 0..65535), SeqNum (4 Б, монотонный номер для UDP).
+ */
 public record Packet(PacketHeader header, byte[] payload) {
 
     public static Packet create(MsgType type, int flags, long seqNum, byte[] payload) {
