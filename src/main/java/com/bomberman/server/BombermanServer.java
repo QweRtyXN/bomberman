@@ -235,7 +235,8 @@ public class BombermanServer {
                 ProtocolCodec.LoginReqMsg req = ProtocolCodec.decodeLoginReq(payload);
                 AuthResult res = authService.login(req.username(), req.password());
                 if (res.success()) {
-                    if (activeUsersById.containsKey(res.userId())) {
+                    ClientSession existing = activeUsersById.putIfAbsent(res.userId(), session);
+                    if (existing != null && existing != session) {
                         AuthResult dup = new AuthResult(false, 0, "", "", 0, 0, 0,
                                 "Пользователь уже вошёл с другого клиента.");
                         session.sendTcp(MsgType.AUTH_RESP, ProtocolCodec.encodeAuthResp(dup));
