@@ -3,6 +3,11 @@ package com.bomberman;
 import com.bomberman.shared.protocol.BinaryReader;
 import com.bomberman.shared.protocol.BinaryWriter;
 import static com.bomberman.TestRunner.*;
+import com.bomberman.shared.model.*;
+import com.bomberman.shared.protocol.MsgType;
+import java.util.HashSet;
+import java.util.Set;
+
  
 public final class SharedModelsTest {
     private SharedModelsTest() {}
@@ -37,3 +42,28 @@ public final class SharedModelsTest {
         assertEquals(0, r.remaining(), "no trailing bytes");
     }
 }
+
+private static void testEnumsAndMasks() {
+        Set<Integer> codes = new HashSet<>();
+        for (MsgType t : MsgType.values()) {
+            assertTrue(codes.add(t.getCode()), "Unique MsgType code: " + t);
+            assertEquals(t, MsgType.fromCode(t.getCode()), "MsgType round-trip: " + t);
+        }
+        boolean threw = false;
+        try { MsgType.fromCode(0xFF); } catch (IllegalArgumentException ex) { threw = true; }
+        assertTrue(threw, "Unknown MsgType 0xFF must throw");
+ 
+        int mask = InputMask.UP | InputMask.LEFT | InputMask.BOMB;
+        assertTrue(InputMask.has(mask, InputMask.UP), "UP flag");
+        assertTrue(InputMask.has(mask, InputMask.LEFT), "LEFT flag");
+        assertTrue(InputMask.has(mask, InputMask.BOMB), "BOMB flag");
+        assertTrue(!InputMask.has(mask, InputMask.RIGHT), "RIGHT not set");
+ 
+        assertEquals(TileType.SOLID, TileType.fromCode(1), "TileType SOLID");
+        assertEquals(BonusType.SPEED_UP, BonusType.fromCode(3), "BonusType SPEED_UP");
+        assertEquals(RoomRole.SPECTATOR, RoomRole.fromCode(1), "RoomRole SPECTATOR");
+        assertEquals(RoomStatus.PLAYING, RoomStatus.fromCode(1), "RoomStatus PLAYING");
+        assertEquals(ChatChannel.ROOM, ChatChannel.fromCode(1), "ChatChannel ROOM");
+        assertEquals(TransportMode.TCP_ONLY, TransportMode.fromCode(1), "TransportMode TCP_ONLY");
+    }
+
