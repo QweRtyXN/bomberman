@@ -15,15 +15,10 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-    /**
-     * Выполняет один авторитарный шаг симуляции длительностью {@code dtMs} миллисекунд:
-     * движение с Corner Assist, постановка бомб, сбор бонусов, взрывы с цепной реакцией и Sudden Death.
-     *
-     * @param p1InputMask битовая маска ввода игрока 1 ({@link InputMask})
-     * @param p2InputMask битовая маска ввода игрока 2 ({@link InputMask})
-     * @param dtMs        длительность тика в мс (по умолчанию 33 мс / 30 Гц)
-     */
-
+/**
+ * Изолированная игровая комната 1v1 PvP с двумя игроками, неограниченным числом зрителей (Spectator Mode),
+ * собственным комнатным чатом и независимым игровым тиком 30 Гц.
+ */
 public class GameRoom {
     private final int roomId;
     private final String roomName;

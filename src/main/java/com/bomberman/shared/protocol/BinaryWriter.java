@@ -4,9 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 12-байтовый заголовок кадра протокола BMBP v1.0 (сетевой порядок байт Big-Endian):
- * Magic (2 Б = 0x424D), Version (1 Б), MsgType (1 Б), Flags (2 Б),
- * PayloadLen (2 Б, 0..65535), SeqNum (4 Б, монотонный номер для UDP).
+ * Бинарный кодер полезной нагрузки BMBP v1.0 в сетевом порядке байт (Big-Endian):
+ * запись uint8/int8/bool, uint16, int32/uint32, int64, float32, массивов байт и строк UTF-8.
  */
 public final class BinaryWriter {
     private final ByteArrayOutputStream out;

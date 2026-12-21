@@ -7,10 +7,9 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
-     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
-     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
-     */
-
+ * Сервис управления 8 серверными достижениями Bomberman: хранит определения, проверяет условия
+ * после матчей/событий и сохраняет открытия в SQLite без дубликатов.
+ */
 public class AchievementService {
     public record Definition(String code, String title, String description) {}
 

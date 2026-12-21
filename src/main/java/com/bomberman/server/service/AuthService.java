@@ -6,10 +6,8 @@ import com.bomberman.shared.model.AuthResult;
 import java.util.regex.Pattern;
 
 /**
-     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
-     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
-     */
-
+ * Сервис валидации учётных данных (логин, пароль, email) и делегирования регистрации/входа в {@link DatabaseManager}.
+ */
 public class AuthService {
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_\\-а-яА-ЯёЁ]{3,20}$");
 

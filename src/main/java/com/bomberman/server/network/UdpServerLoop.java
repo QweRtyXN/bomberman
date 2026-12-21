@@ -12,15 +12,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
 /**
-     * Читает ровно {@code length} байт из потокового TCP-сокета, защищаясь от фрагментации и склейки.
-     *
-     * @param in     входной поток сокета
-     * @param buffer целевой буфер
-     * @param length точное количество байт для чтения
-     * @return {@code false} при чистом EOF до начала кадра
-     * @throws java.io.EOFException если соединение оборвалось в середине кадра
-     */
-
+ * Серверный цикл приёма и отправки UDP-датаграмм (порт по умолчанию 9001) поверх {@link java.net.DatagramSocket}.
+ * Работает параллельно с TCP-сервером, обслуживая UDP_BIND, PING, PLAYER_INPUT и WORLD_SNAPSHOT.
+ */
 public class UdpServerLoop {
     private final DatagramSocket socket;
     private final BiConsumer<Packet, InetSocketAddress> packetHandler;

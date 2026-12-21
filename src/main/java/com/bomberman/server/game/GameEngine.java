@@ -5,15 +5,11 @@ import com.bomberman.shared.model.*;
 
 import java.util.*;
 
-    /**
-     * Выполняет один авторитарный шаг симуляции длительностью {@code dtMs} миллисекунд:
-     * движение с Corner Assist, постановка бомб, сбор бонусов, взрывы с цепной реакцией и Sudden Death.
-     *
-     * @param p1InputMask битовая маска ввода игрока 1 ({@link InputMask})
-     * @param p2InputMask битовая маска ввода игрока 2 ({@link InputMask})
-     * @param dtMs        длительность тика в мс (по умолчанию 33 мс / 30 Гц)
-     */
-
+/**
+ * Авторитарный серверный игровой движок Bomberman (1v1 PvP):
+ * движение по X/Y с Corner Assist, коллизии с лабиринтом и бомбами,
+ * таймеры бомб (2500 мс), крестообразные взрывы с цепной детонацией, бонусы, Sudden Death и подсчёт очков.
+ */
 public class GameEngine {
 
     public static final class EnginePlayer {

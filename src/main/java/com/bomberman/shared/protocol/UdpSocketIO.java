@@ -9,15 +9,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 
 /**
-     * Читает ровно {@code length} байт из потокового TCP-сокета, защищаясь от фрагментации и склейки.
-     *
-     * @param in     входной поток сокета
-     * @param buffer целевой буфер
-     * @param length точное количество байт для чтения
-     * @return {@code false} при чистом EOF до начала кадра
-     * @throws java.io.EOFException если соединение оборвалось в середине кадра
-     */
-
+ * Низкоуровневый ввод-вывод датаграмм поверх сырого {@link java.net.DatagramSocket}.
+ * Контролирует безопасный размер пакета (MTU ≤ 1200 Б) во избежание IP-фрагментации.
+ */
 public final class UdpSocketIO {
     private UdpSocketIO() {}
 

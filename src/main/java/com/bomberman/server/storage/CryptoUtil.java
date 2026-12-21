@@ -17,10 +17,9 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
-     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
-     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
-     */
-
+ * Криптографические утилиты сервера: хэширование паролей PBKDF2-HMAC-SHA256 (100 000 итераций + соль 16 Б)
+ * и шифрование персональных полей в БД алгоритмом AES-256-GCM с уникальным 96-битным IV на запись.
+ */
 public final class CryptoUtil {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int SALT_LEN = 16;

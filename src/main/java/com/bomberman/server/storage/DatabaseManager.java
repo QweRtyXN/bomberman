@@ -9,10 +9,9 @@ import java.sql.*;
 import java.util.*;
 
 /**
-     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
-     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
-     */
-
+ * Слой хранения данных в SQLite (режим WAL, строго параметризованные {@link PreparedStatement}):
+ * учётные записи (PBKDF2 + AES-256-GCM email), статистика Top-Scores, история матчей и достижения.
+ */
 public class DatabaseManager implements AutoCloseable {
     private final String jdbcUrl;
     private final SecretKey aesKey;

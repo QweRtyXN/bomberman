@@ -11,15 +11,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
 
 /**
-     * Читает ровно {@code length} байт из потокового TCP-сокета, защищаясь от фрагментации и склейки.
-     *
-     * @param in     входной поток сокета
-     * @param buffer целевой буфер
-     * @param length точное количество байт для чтения
-     * @return {@code false} при чистом EOF до начала кадра
-     * @throws java.io.EOFException если соединение оборвалось в середине кадра
-     */
-
+ * Серверный UDP Broadcast-ответчик (порт 9002, {@code setBroadcast(true)}),
+ * позволяющий клиентам автоматически находить сервер в локальной сети по пакету DISCOVER_REQ.
+ */
 public class UdpDiscoveryLoop {
     private final DatagramSocket socket;
     private final String serverName;
