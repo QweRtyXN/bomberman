@@ -50,6 +50,28 @@ public final class GameEngineTest {
         assertEquals(TileType.EMPTY.getCode(), map[2 * w + 1], "P1 down safe clear");
         assertEquals(TileType.EMPTY.getCode(), map[(h - 2) * w + (w - 2)], "P2 spawn clear");
     }
+    
+    private static void testBombLimitAndFlameTtl() {
+        GameEngine engine = new GameEngine(2, 0, new Random(7));
+        assertTrue(engine.tryPlaceBomb(engine.getPlayer(0)), "First bomb allowed");
+        assertTrue(!engine.tryPlaceBomb(engine.getPlayer(0)), "Second bomb blocked by maxBombs=1");
+ 
+        engine.getPlayer(0).maxBombs = 2;
+        assertTrue(!engine.tryPlaceBomb(engine.getPlayer(0)), "Duplicate bomb on same tile blocked");
+ 
+        // Детонация бомбы (2500 мс)
+        for (int i = 0; i < 80; i++) {
+            engine.step(0, 0, 33);
+            if (!engine.getFlames().isEmpty()) break;
+        }
+        assertTrue(!engine.getFlames().isEmpty(), "Flames appeared after detonation");
+ 
+        // Истечение пламени (>500 мс)
+        for (int i = 0; i < 20; i++) {
+            engine.step(0, 0, 33);
+        }
+        assertEquals(0, engine.getFlames().size(), "Flames expired after FLAME_DURATION_MS");
+    }
 
     private static void testMovementAndBombPassThrough() {
         GameEngine engine = new GameEngine(2, 0, new Random(1));
