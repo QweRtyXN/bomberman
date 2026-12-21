@@ -6,8 +6,10 @@ import com.bomberman.shared.model.AuthResult;
 import java.util.regex.Pattern;
 
 /**
- * Validates credentials and delegates authentication/registration to SQLite storage.
- */
+     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
+     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
+     */
+
 public class AuthService {
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_\\-а-яА-ЯёЁ]{3,20}$");
 

@@ -5,11 +5,15 @@ import com.bomberman.shared.model.*;
 
 import java.util.*;
 
-/**
- * Pure authoritative server-side Bomberman simulation engine.
- * Handles grid collisions, corner-assist movement, bomb countdowns,
- * cross explosions, chain reactions, bonuses, sudden death, rounds, and scoring.
- */
+    /**
+     * Выполняет один авторитарный шаг симуляции длительностью {@code dtMs} миллисекунд:
+     * движение с Corner Assist, постановка бомб, сбор бонусов, взрывы с цепной реакцией и Sudden Death.
+     *
+     * @param p1InputMask битовая маска ввода игрока 1 ({@link InputMask})
+     * @param p2InputMask битовая маска ввода игрока 2 ({@link InputMask})
+     * @param dtMs        длительность тика в мс (по умолчанию 33 мс / 30 Гц)
+     */
+
 public class GameEngine {
 
     public static final class EnginePlayer {

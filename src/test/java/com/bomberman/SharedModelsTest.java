@@ -1,5 +1,5 @@
 package com.bomberman;
- 
+
 import com.bomberman.shared.protocol.BinaryReader;
 import com.bomberman.shared.protocol.BinaryWriter;
 import static com.bomberman.TestRunner.*;
@@ -8,14 +8,14 @@ import com.bomberman.shared.protocol.MsgType;
 import java.util.HashSet;
 import java.util.Set;
 
- 
 public final class SharedModelsTest {
     private SharedModelsTest() {}
- 
+
     public static void runAll() {
         testBinaryBoundaries();
+        testEnumsAndMasks();
     }
- 
+
     private static void testBinaryBoundaries() {
         byte[] raw = new BinaryWriter()
                 .writeUInt8(0).writeUInt8(255)
@@ -26,7 +26,7 @@ public final class SharedModelsTest {
                 .writeString("")
                 .writeString("Бомбермен 1v1")
                 .toByteArray();
- 
+
         BinaryReader r = new BinaryReader(raw);
         assertEquals(0, r.readUInt8(), "uint8 min");
         assertEquals(255, r.readUInt8(), "uint8 max");
@@ -41,9 +41,8 @@ public final class SharedModelsTest {
         assertEquals("Бомбермен 1v1", r.readString(), "utf8 cyrillic");
         assertEquals(0, r.remaining(), "no trailing bytes");
     }
-}
 
-private static void testEnumsAndMasks() {
+    private static void testEnumsAndMasks() {
         Set<Integer> codes = new HashSet<>();
         for (MsgType t : MsgType.values()) {
             assertTrue(codes.add(t.getCode()), "Unique MsgType code: " + t);
@@ -52,13 +51,13 @@ private static void testEnumsAndMasks() {
         boolean threw = false;
         try { MsgType.fromCode(0xFF); } catch (IllegalArgumentException ex) { threw = true; }
         assertTrue(threw, "Unknown MsgType 0xFF must throw");
- 
+
         int mask = InputMask.UP | InputMask.LEFT | InputMask.BOMB;
         assertTrue(InputMask.has(mask, InputMask.UP), "UP flag");
         assertTrue(InputMask.has(mask, InputMask.LEFT), "LEFT flag");
         assertTrue(InputMask.has(mask, InputMask.BOMB), "BOMB flag");
         assertTrue(!InputMask.has(mask, InputMask.RIGHT), "RIGHT not set");
- 
+
         assertEquals(TileType.SOLID, TileType.fromCode(1), "TileType SOLID");
         assertEquals(BonusType.SPEED_UP, BonusType.fromCode(3), "BonusType SPEED_UP");
         assertEquals(RoomRole.SPECTATOR, RoomRole.fromCode(1), "RoomRole SPECTATOR");
@@ -66,4 +65,4 @@ private static void testEnumsAndMasks() {
         assertEquals(ChatChannel.ROOM, ChatChannel.fromCode(1), "ChatChannel ROOM");
         assertEquals(TransportMode.TCP_ONLY, TransportMode.fromCode(1), "TransportMode TCP_ONLY");
     }
-
+}
