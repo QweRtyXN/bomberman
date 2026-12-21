@@ -14,9 +14,15 @@ import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Manages multiple simultaneous independent GameRoom instances.
- */
+    /**
+     * Выполняет один авторитарный шаг симуляции длительностью {@code dtMs} миллисекунд:
+     * движение с Corner Assist, постановка бомб, сбор бонусов, взрывы с цепной реакцией и Sudden Death.
+     *
+     * @param p1InputMask битовая маска ввода игрока 1 ({@link InputMask})
+     * @param p2InputMask битовая маска ввода игрока 2 ({@link InputMask})
+     * @param dtMs        длительность тика в мс (по умолчанию 33 мс / 30 Гц)
+     */
+
 public class RoomManager {
     private final ConcurrentHashMap<Integer, GameRoom> rooms = new ConcurrentHashMap<>();
     private final AtomicInteger nextRoomId = new AtomicInteger(1);
