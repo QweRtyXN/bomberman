@@ -12,9 +12,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
 /**
- * Raw UDP server socket loop (java.net.DatagramSocket) running in parallel with TCP.
- * Receives UDP_BIND, PING, and high-frequency PLAYER_INPUT datagrams and dispatches WORLD_SNAPSHOT.
- */
+     * Читает ровно {@code length} байт из потокового TCP-сокета, защищаясь от фрагментации и склейки.
+     *
+     * @param in     входной поток сокета
+     * @param buffer целевой буфер
+     * @param length точное количество байт для чтения
+     * @return {@code false} при чистом EOF до начала кадра
+     * @throws java.io.EOFException если соединение оборвалось в середине кадра
+     */
+
 public class UdpServerLoop {
     private final DatagramSocket socket;
     private final BiConsumer<Packet, InetSocketAddress> packetHandler;
