@@ -10,8 +10,8 @@
 - **Собственный бинарный протокол `BMBP v1.0`** — 12-байтовый Big-Endian заголовок, явный TCP-фрейминг (`PayloadLen`), порядковые номера `SeqNum`, 100% соответствие коду и спецификации ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 - **Полная серверная логика Bomberman (1v1):** лабиринт `13×11` из неразрушаемых (`SOLID`) и разрушаемых (`SOFT`) блоков, безопасные L-зоны старта, движение по X/Y с `Corner Assist`, правило выхода со своей бомбы, серверный обратный отсчёт таймеров (`2500 мс`), крестовой взрыв с остановкой о стены/ящики, **цепная детонация бомб**, выпадение бонусов (`+B`, `+R`, `+S`), режим `Sudden Death`, раунды (Best of N) и ничьи.
 - **Одновременное ведение нескольких игр:** `RoomManager` запускает независимые 1v1-комнаты (`GameRoom`) параллельно на сервере (тик `30 Гц`).
-- **Пиксельный 2D GUI на примитивах (Java Swing):** единый обсидианово-золотой интерфейс для Windows и macOS, `24×24` процедурные пиксельные спрайты на `fillRect` и встроенные кириллические шрифты (`Press Start 2P` + `IBM Plex Mono Bold`).
-- **Top-Scores:** персистентная таблица лидеров в **SQLite** (`bomberman.db`).
+- **Пиксельный 2D GUI на примитивах (Java Swing):** единый обсидианово-золотой интерфейс для Windows и macOS, `24×24` процедурные пиксельные спрайты на `fillRect`, встроенные кириллические шрифты (`Press Start 2P` + `IBM Plex Mono Bold`), окно правил (`HelpDialog`) и процедурные 8-бит звуки (`SoundEffects` через стандартный `javax.sound.sampled` с кнопкой `SFX: ON/OFF`).
+- **Top-Scores:** персистентная таблица лидеров в **SQLite** (`bomberman.db`) с отображением `WIN%` и подсветкой текущего игрока.
 - **Полная документация:** [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ### Бонусные функции (+10 баллов)
@@ -62,7 +62,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-client.ps1
 ## Управление в игре
 - **Движение:** `W A S D` или стрелки `↑ ↓ ← →`
 - **Поставить бомбу:** `Пробел` (`Space`) или `E`
-- **Переключение TCP+UDP / TCP-Only:** выпадающий список в верхней панели игровой комнаты (с живыми счётчиками пакетов и пингом)
+- **Переключение TCP+UDP / TCP-Only:** выпадающий список в верхней панели игровой комнаты (с живыми счётчиками пакетов, пингом, кнопкой `SFX: ON/OFF` и справкой `?`)
 
 ---
 
@@ -79,9 +79,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-client.ps1
 │   ├── server/              # Сервер, TCP/UDP/Broadcast циклы, движок 1v1, комнаты, БД
 │   └── client/              # Сетевой клиент и пиксельный Swing 2D GUI
 ├── src/test/java/com/bomberman/
-│   ├── ProtocolTest.java    # Тесты Big-Endian, склейки/фрагментации TCP, MTU
-│   ├── GameEngineTest.java  # Тесты физики, креста взрыва, цепной реакции, ничьей
+│   ├── ProtocolTest.java    # Тесты Big-Endian, склейки/фрагментации TCP, MTU, санитизации комнат
+│   ├── GameEngineTest.java  # Тесты физики, креста взрыва, цепной реакции, бонусов, Sudden Death, раундов
 │   ├── StorageCryptoTest.java # Тесты PBKDF2, AES-256-GCM в SQLite, Top-Scores
-│   └── NetworkIntegrationTest.java # Живой E2E тест (TCP+UDP, 2 комнаты 1v1, Spectator, Chat)
+│   └── NetworkIntegrationTest.java # Живой E2E тест (TCP+UDP с переключением на лету, 2 комнаты 1v1, Spectator, Chat — всего 291 проверка)
 └── pom.xml
 ```

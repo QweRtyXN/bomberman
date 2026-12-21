@@ -16,9 +16,10 @@ lib/*.jar
 *.log
 server.key
 
-# Course materials (kept locally only)
+# Course materials & local Word reports (kept locally only)
 лекции/
 требования/
+*.docx
 
 # IDE & OS files
 .idea/
