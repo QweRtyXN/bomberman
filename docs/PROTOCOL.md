@@ -166,6 +166,29 @@
 | `0x53` | `ACHIEVEMENTS_RESP` | S → C | TCP | `uint16 count`, далее `count` записей: `string code`, `string title`, `string description`, `bool unlocked`, `int64 unlockedAtMs` |
 | `0x54` | `ACHIEVEMENT_UNLOCKED_PUSH` | S → C | TCP | `string code`, `string title`, `string description`, `int64 unlockedAtMs` |
 
+### Пример реального кадра `PLAYER_INPUT` в HEX (25 байт, Big-Endian)
+ 
+Запрос: `sessionId=1`, `roomId=2`, `inputTick=10`, нажаты `RIGHT | BOMB` (`0x08 | 0x10 = 0x18`), `seqNum=42`:
+ 
+```text
+Заголовок (12 Б):
+  42 4D          Magic   = 0x424D ("BM")
+  01             Version = 1
+  30             MsgType = 0x30 (PLAYER_INPUT)
+  00 01          Flags   = 0x0001 (UDP)
+  00 0D          PayloadLen = 13 байт
+  00 00 00 2A    SeqNum  = 42
+ 
+Payload (13 Б):
+  00 00 00 01    sessionId = 1
+  00 00 00 02    roomId    = 2
+  00 00 00 0A    inputTick = 10
+  18             inputMask = 0x18 (RIGHT | BOMB)
+```
+ 
+> Примечание: запрос `TOP_SCORES_REQ (0x50)` намеренно доступен без предварительной авторизации, чтобы таблицу лидеров можно было просматривать до входа.
+
+
 ---
 
 ## 5. Диаграмма жизненного цикла сессии
