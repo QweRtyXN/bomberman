@@ -27,8 +27,8 @@ public final class Constants {
     public static final int MAP_HEIGHT = 11;
 
     // Simulation timing
-    public static final int TICK_RATE_HZ = 30;
-    public static final int TICK_INTERVAL_MS = 1000 / TICK_RATE_HZ; // ~33 ms
+    public static final int TICK_RATE_HZ = 60;
+    public static final int TICK_INTERVAL_MS = 1000 / TICK_RATE_HZ; // ~16 ms
     public static final float TICK_DT_SEC = 1.0f / TICK_RATE_HZ;
 
     // Gameplay tuning

@@ -17,7 +17,7 @@ public class ArenaCanvas extends JPanel {
     private volatile String overlayBanner = "";
     private volatile boolean spectatorMode = false;
     private volatile int localPlayerSlot = -1;
-    private volatile String modeBadge = "1v1 PVP • 30 HZ";
+    private volatile String modeBadge = "1v1 PVP • 60 HZ";
 
     public ArenaCanvas() {
         setBackground(Theme.BG_INPUT);

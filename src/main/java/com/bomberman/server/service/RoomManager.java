@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Менеджер одновременных игровых комнат {@link GameRoom}: хранит активные матчи в {@link ConcurrentHashMap},
- * санитизирует названия, контролирует лимит комнат и планирует тики 30 Гц через {@link ScheduledExecutorService}.
+ * санитизирует названия, контролирует лимит комнат и планирует тики 60 Гц через {@link ScheduledExecutorService}.
  */
 public class RoomManager {
     private final ConcurrentHashMap<Integer, GameRoom> rooms = new ConcurrentHashMap<>();

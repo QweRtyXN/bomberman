@@ -273,7 +273,7 @@ public class GamePanel extends JPanel {
         this.keyEventDispatcher = this::handleKeyEvent;
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this.keyEventDispatcher);
 
-        // 30 Hz input sender & HUD network stats refresher
+        // 60 Hz input sender & HUD network stats refresher
         inputAndHudTimer = new Timer(Constants.TICK_INTERVAL_MS, e -> onTickTimer());
         inputAndHudTimer.start();
     }
@@ -371,7 +371,7 @@ public class GamePanel extends JPanel {
         this.p2Name = state.player2Name().isEmpty() ? "Ожидание" : state.player2Name();
 
         boolean isSpec = state.yourRole() == RoomRole.SPECTATOR;
-        canvas.setViewerInfo(isSpec, state.yourSlot(), "1v1 PVP • 30 HZ");
+        canvas.setViewerInfo(isSpec, state.yourSlot(), "1v1 PVP • 60 HZ");
 
         roomInfoLabel.setText(String.format("КОМНАТА #%d «%s»", state.roomId(), state.roomName().toUpperCase()));
         modeInfoLabel.setText("Режим: 1v1 PvP");

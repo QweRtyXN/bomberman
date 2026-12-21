@@ -207,7 +207,7 @@ Payload (13 Б):
   |--- [TCP] PLAYER_READY_REQ (true) ----->|                                 |
   |<-- [TCP] MATCH_START_PUSH -------------|                                 |
   |                                        |                                 |
-  |========= Игровой цикл 30 Гц (UDP в Hybrid, либо TCP в TCP_ONLY) =========|
+  |========= Игровой цикл 60 Гц (UDP в Hybrid, либо TCP в TCP_ONLY) =========|
   |--- [UDP] PLAYER_INPUT (seq++) ------------------------------------------>|
   |<-- [UDP] WORLD_SNAPSHOT (seq++) -----------------------------------------|
   |--- [TCP] CHAT_SEND (параллельно) ----->|                                 |

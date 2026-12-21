@@ -63,7 +63,7 @@ public class HelpDialog extends JDialog {
         body.add(Box.createVerticalStrut(10));
 
         body.add(buildSection("СЕТЬ И РЕЖИМ ЗРИТЕЛЯ",
-                "• TCP + UDP (гибрид): вход, чат и события идут по TCP, ввод и снапшоты 30 Гц — по UDP.",
+                "• TCP + UDP (гибрид): вход, чат и события идут по TCP, ввод и снапшоты 60 Гц — по UDP.",
                 "• Только TCP: весь трафик идёт по TCP; режим можно переключать прямо во время матча.",
                 "• Spectator Mode: кнопка «СМОТРЕТЬ (SPEC)» открывает прямую трансляцию любой комнаты."));
 

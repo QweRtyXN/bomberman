@@ -13,7 +13,7 @@
 │  Клиент 3 (Spectator)     │ ◄─────────────┐        │                       │
 └───────────────────────────┘               │        │                       ▼
        │                                    │        │        ┌────────────────────────────┐
-       └─── UDP :9001 (30Hz Input/Snapshot) ┼────────┼────────┤      BombermanServer       │
+       └─── UDP :9001 (60Hz Input/Snapshot) ┼────────┼────────┤      BombermanServer       │
        └─── UDP Broadcast :9002 (LAN scan)  ┘        │        ├────────────────────────────┤
                                                      │        │ TcpServerSocket (accept)   │
                                                      │        │ UdpServerLoop (Datagram)   │
@@ -46,7 +46,7 @@
 
 ## 3. Многокомнатность и игровой цикл
 
-- `RoomManager` хранит активные комнаты в `ConcurrentHashMap<Integer, GameRoom>` и использует общий `ScheduledExecutorService` для независимого тикания комнат с частотой **30 Гц** (`33 мс`).
+- `RoomManager` хранит активные комнаты в `ConcurrentHashMap<Integer, GameRoom>` и использует общий `ScheduledExecutorService` для независимого тикания комнат с частотой **60 Гц** (`16 мс`).
 - Внутри каждой `GameRoom` выполняется синхронизация состояния игроков, зрителей и экземпляра `GameEngine`.
 - `GameEngine` изолирован от сети (чистая Java-логика), что обеспечивает детерминированное юнит-тестирование всех правил:
   - движение по осям X/Y с раздельной проверкой коллизий и `Corner Assist`;
