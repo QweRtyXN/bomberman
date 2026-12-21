@@ -17,9 +17,10 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
- * Cryptographic helpers for user authentication (PBKDF2-HMAC-SHA256 + random salt)
- * and database field-level encryption (AES-256-GCM with per-record 96-bit IV).
- */
+     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
+     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
+     */
+
 public final class CryptoUtil {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int SALT_LEN = 16;

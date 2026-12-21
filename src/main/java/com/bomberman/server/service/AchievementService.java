@@ -7,8 +7,10 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Defines all 8 server-tracked Bomberman achievements and evaluates unlock conditions.
- */
+     * Вычисляет 256-битный хэш пароля по алгоритму PBKDF2-HMAC-SHA256 (100 000 итераций)
+     * с уникальной случайной солью; временный массив символов очищается через {@code clearPassword()}.
+     */
+
 public class AchievementService {
     public record Definition(String code, String title, String description) {}
 
