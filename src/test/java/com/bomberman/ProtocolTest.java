@@ -123,6 +123,34 @@ public final class ProtocolTest {
                 "Empty stream must return null cleanly");
     }
 
+    private static void testControlCodecsRoundTrip() {
+        assertEquals(123456L, ProtocolCodec.decodePing(ProtocolCodec.encodePing(123456L)), "PING");
+        var pong = ProtocolCodec.decodePong(ProtocolCodec.encodePong(100L, 250L));
+        assertEquals(100L, pong.clientTimestampMs(), "PONG clientTs");
+        assertEquals(250L, pong.serverTimestampMs(), "PONG serverTs");
+        assertEquals("bye", ProtocolCodec.decodeDisconnect(ProtocolCodec.encodeDisconnect("bye")), "DISCONNECT");
+ 
+        var bind = ProtocolCodec.decodeUdpBind(ProtocolCodec.encodeUdpBind(7, 999999L));
+        assertEquals(7, bind.sessionId(), "UDP_BIND sid");
+        assertEquals(999999L, bind.udpToken(), "UDP_BIND token");
+        var bindAck = ProtocolCodec.decodeUdpBindAck(ProtocolCodec.encodeUdpBindAck(7, true));
+        assertTrue(bindAck.accepted(), "UDP_BIND_ACK");
+ 
+        assertEquals(TransportMode.TCP_ONLY,
+                ProtocolCodec.decodeSetTransportMode(ProtocolCodec.encodeSetTransportMode(TransportMode.TCP_ONLY)),
+                "SET_TRANSPORT_MODE");
+        var err = ProtocolCodec.decodeError(ProtocolCodec.encodeError(400, "Rate limit"));
+        assertEquals(400, err.errorCode(), "ERROR code");
+        assertEquals("Rate limit", err.message(), "ERROR msg");
+        assertTrue(ProtocolCodec.decodePlayerReadyReq(ProtocolCodec.encodePlayerReadyReq(true)), "PLAYER_READY");
+ 
+        var ms = new ProtocolCodec.MatchStartMsg(5, 13, 11, 2, 1, "Alice", "Bob");
+        var msOut = ProtocolCodec.decodeMatchStartPush(ProtocolCodec.encodeMatchStartPush(ms));
+        assertEquals(5, msOut.roomId(), "MATCH_START roomId");
+        assertEquals("Alice", msOut.player1Name(), "MATCH_START p1");
+        assertEquals("Bob", msOut.player2Name(), "MATCH_START p2");
+    }
+
     private static void testRoomNameSanitization() {
         assertEquals("Комната #5", RoomManager.sanitizeRoomName("   \r\n\t  ", 5),
                 "Blank/control room name falls back to default");
